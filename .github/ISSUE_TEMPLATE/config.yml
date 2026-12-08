@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Report a security vulnerability privately
-    url: https://github.com/IILalune/The-Logo-Thingy-App/blob/Projects/SECURITY.md
+    url: https://github.com/IILalune/The-Logo-Thingy-App/blob/v1.66-unofficial/SECURITY.md
     about: Follow the security policy. Do not disclose details in a public issue.
   - name: Community guidelines and conduct concerns
-    url: https://github.com/IILalune/The-Logo-Thingy-App/blob/Projects/CODE_OF_CONDUCT.md
+    url: https://github.com/IILalune/The-Logo-Thingy-App/blob/v1.66-unofficial/CODE_OF_CONDUCT.md
     about: Read community expectations and arrange private contact for concerns.

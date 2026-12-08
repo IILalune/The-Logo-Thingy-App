@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve The Logo Thingy. For vulnerabilities, follow the [security policy](https://github.com/IILalune/The-Logo-Thingy-App/blob/Projects/SECURITY.md) instead of posting details here. Remove notification text, typed content, recordings, and personal information from screenshots or logs.
+        Thanks for helping improve The Logo Thingy. For vulnerabilities, follow the [security policy](https://github.com/IILalune/The-Logo-Thingy-App/blob/v1.66-unofficial/SECURITY.md) instead of posting details here. Remove notification text, typed content, recordings, and personal information from screenshots or logs.
   - type: input
     id: version
     attributes:

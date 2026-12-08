@@ -8,8 +8,8 @@
 <em>A LaLune Dorée product.</em></p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/Projects/outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg">
-    ⬇ Download for macOS (.dmg)
+  <a href="https://github.com/IILalune/The-Logo-Thingy-App/blob/v1.66-unofficial/outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg">
+    ⬇ Get the macOS DMG on GitHub
   </a><br>
   <sub>Version 1.66 · Local test build · macOS 27 or later · Apple Silicon · compatible illuminated-logo hardware</sub>
 </p>
@@ -32,7 +32,7 @@ This is a hardware-specific project. The current download is a locally signed te
 
 ## Install
 
-1. Download [The Logo Thingy 1.66 DMG](https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/Projects/outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg) and open it.
+1. Open [The Logo Thingy 1.66 DMG file page](https://github.com/IILalune/The-Logo-Thingy-App/blob/v1.66-unofficial/outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg), click **Download raw** on GitHub, then open the downloaded DMG. While this repository is private, only people with repository access can download it.
 2. Drag **The Logo Thingy.app** to **Applications**.
 3. Open the app. On first launch, choose whether to let it control the logo. **Keep Off** is the first choice.
 
