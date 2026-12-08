@@ -1,55 +1,126 @@
-# The Logo Thingy
+<p align="center">
+  <img src="assets/AppIcon.png" width="128" alt="The Logo Thingy icon: a golden square-pixel light burst">
+</p>
 
-A small macOS app for the illuminated lid logo on a compatible MacBook Pro. It is a LaLune Dorée product.
+<h1 align="center">The Logo Thingy</h1>
 
-## Download and support
+<p align="center">A little light show for the illuminated logo on a compatible MacBook Pro.<br>
+<em>A LaLune Dorée product.</em></p>
 
-- [Download The Logo Thingy 1.66 local test DMG](outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg).
-- The source is available to read and privately modify under the [personal-use license](LICENSE.md). Public sharing and commercial use need written permission.
-- Donations are optional and appreciated. If the app brightens your day, please visit [IILalune on GitHub](https://github.com/IILalune) for current ways to support the work. Every bit helps keep development going (and dinner on the table).
+<p align="center">
+  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/Projects/outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg">
+    <img src="https://img.shields.io/badge/Download_for_macOS-.dmg-F5B628?style=for-the-badge&logo=apple&logoColor=white" alt="Download The Logo Thingy for macOS">
+  </a><br>
+  <sub>Version 1.66 · Local test build · macOS 27 or later · Apple Silicon · compatible illuminated-logo hardware</sub>
+</p>
 
-## Install and start
+---
 
-Open the DMG and drag **The Logo Thingy.app** to **Applications**. On first launch, the app asks whether it may control the logo. **Keep Off** is the first choice and leaves the Mac's current logo behavior alone. This is an in-app choice; macOS does not provide a separate logo-light permission.
+The Logo Thingy gives the lid logo a steady glow, a gentle breath, a rapid pulse, or a glow that follows your typing. Music, microphone activity, and notification banners can add their own reactions. The app controls the logo as **one light source**; it cannot address separate parts of the logo.
 
-The app saves your effect, brightness mode and Manual level, Typing controls, Clamshell choice, music controls, and on/off switches locally in macOS preferences under `local.lalunedoree.lid`. You do not need to manage a separate settings file. Quitting releases the app's effects and attempts to restore the native logo state and brightness mapping. Reopening the app loads your saved choices. macOS manages privacy approvals separately, so a newly signed local copy may need permission again.
+This is a hardware-specific project. The current download is a locally signed test build, not a notarized public release. Check [Compatibility](#compatibility) before installing.
 
-## Light controls
+## Features
+
+- **Still, Breathe, Pulse, and Typing** effects with smooth brightness transitions.
+- **Auto, Manual, and Battery** brightness controls.
+- **Beat and Lead music reactions** with Rap, Trap, Bass, Jazz, and High energy EDM starting profiles. Adjust gain, flash depth, rate, and drop impact. Music and Typing can work together.
+- **Microphone reaction** while enabled and another app is using the default microphone.
+- **Notification flashes** with a choice of two or three flashes and a test button.
+- **Clamshell support** while the Mac remains awake on power or with an awake external display.
+- A resizable window, optional menu bar controls, saved settings, and optional launch at login.
+
+## Install
+
+1. Download [The Logo Thingy 1.66 DMG](https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/Projects/outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg) and open it.
+2. Drag **The Logo Thingy.app** to **Applications**.
+3. Open the app. On first launch, choose whether to let it control the logo. **Keep Off** is the first choice.
+
+The logo-control request is an in-app choice; macOS has no separate logo-light permission. This local build is not Developer ID signed or notarized. macOS may ask you to allow it in **System Settings → Privacy & Security → Open Anyway** after the first launch attempt. Only do this for a copy you trust.
+
+### Optional macOS access
+
+| Feature | Permission | Why it is needed |
+| --- | --- | --- |
+| Typing across apps | Input Monitoring | Counts presses when another app has focus; it does not save keys or typed text. |
+| Notification flashes | Accessibility | Detects new banners by structure and identifiers, not message text. |
+| Music reaction | System Audio Recording | Measures playback energy while enabled; no recordings are saved. |
+| Microphone reaction | Microphone | Measures live volume while enabled and another app uses the default microphone. |
+
+macOS may ask for access again when a locally signed build is replaced. Install and run the same copy from Applications so its privacy approvals stay associated with that copy.
+
+## Using the light
+
+Turn on **Logo illumination**, choose a brightness mode, then choose an effect. The app remembers your choices between launches.
 
 | Control | What it does |
 | --- | --- |
-| Logo illumination | Turns the app's logo output on or off. The first launch starts with app control off. |
-| Auto | Uses the Mac's screen and ambient-light response. |
-| Manual | Sets the light level independently with the brightness slider. |
-| Battery | Uses the current battery charge as the peak level. |
-| Still | Holds a steady light at the chosen level. |
-| Breathe | Slowly fades in and out. |
-| Pulse | Repeats a faster pulse; speeds above 3× are marked as rapid flashing. |
-| Typing | Counts active key presses and fades after typing slows or stops. |
-| Clamshell | Allows an enabled effect to continue with the lid closed when an external display is awake or the Mac is powered and can remain awake. |
+| Auto | Follows screen brightness and ambient light. In Clamshell, it holds the prior level while the screen is off. |
+| Manual | Sets the peak brightness independently with the slider. |
+| Battery | Uses battery charge as the peak level. |
+| Still | Holds the selected level. |
+| Breathe | Slowly rises and falls. |
+| Pulse | Repeats a faster pulse; the UI marks speeds above 3× as rapid flashing. |
+| Typing | Each press adds a timed count, then the light fades as typing slows. |
 
-The logo is one light source. Effects change its overall brightness; they cannot address separate regions of the logo.
+Typing starts with a **12-second** key countdown, **105 active keys** to reach peak, and a **0.30-second** fade response. All three can be adjusted. **Test key** previews a press. The status line tells you whether the app is counting across apps or only within its own window.
 
-## Typing
+### Music, microphone, and notifications
 
-Typing starts at a **12-second key countdown**, **105 keys to peak**, and **0.30-second fade response**. These values can be adjusted in the window. **Test key** lets you preview a press.
+**Beat** responds to lower-frequency rhythm accents; **Lead** follows upper-frequency energy and sudden changes. The music profiles are starting points, so adjust them for a track and your preferred brightness. With Still selected, music can brighten the logo and then fade back to your Still level when playback stops. The Manual slider sets the peak.
 
-For keys in other apps, enable **Input Monitoring** when macOS asks. The status line says whether the app is counting across apps or only inside its own window. The app counts presses without recording characters or saving typed text. If you replace a locally signed build and macOS asks to quit and reopen it, do that before testing background typing. Typing remains its own effect when music is quiet; music can add light while both are enabled.
+**React to microphone** follows live input when enabled. **Flash for notifications** responds to new macOS banners; use **Test flash** to preview it. Audio is measured live and no recordings are kept.
 
-## Reactive light
+### Window and menu bar
 
-- **Music:** React to music measures Mac playback only while enabled. **Beat** follows kick and snare accents; **Lead** follows upper-frequency energy and sudden drops. Rap, Trap, Bass, Jazz, and High energy EDM are starting presets. Gain, Flash depth, Flash rate, and Drop impact can be adjusted. Quiet passages receive a gentle lift; strong hits retain room to brighten. With Still selected, the logo follows music and returns to the selected Still level after playback stops. The Manual slider sets its peak.
-- **Microphone:** React to microphone follows live input only while the switch is on and another app is using the default microphone. Capture closes when that use stops.
-- **Notifications:** Flash for notifications watches new macOS banners with Accessibility approval. Choose two or three flashes and use **Test flash** to preview the response.
+Resize the window by dragging a corner, or choose an Interface size from 85% to 130%. **Keep in menu bar** provides compact controls when the window is closed. **Open at login** uses macOS Login Items.
 
-Audio is measured live. The app does not save recordings. Notification detection checks banner structure and identifiers, not message text.
+## Compatibility
 
-## Window and menu bar
+- Built for **macOS 27 or later**, **arm64**, and a Mac with compatible illuminated-logo hardware. It is not a general MacBook backlight controller.
+- Logo control relies on macOS interfaces Apple does not document for third-party use. Behavior can vary across models and system updates. The app reports when a controller is unavailable.
+- The logo is a single controllable light. Wave-like effects change overall brightness, not individual LEDs.
+- Clamshell effects require the Mac to remain awake. A sleeping Mac cannot animate the logo.
+- Very fast music or lid transitions may show a small brightness change.
 
-The window can be resized and has Interface size choices from 85% to 130%. **Keep in menu bar** adds compact controls; closing the window can leave the app running there. **Open at login** uses macOS Login Items. These choices are optional.
+## Privacy and leaving the app
 
-## Compatibility and release
+Settings are saved locally in macOS preferences under `local.lalunedoree.lid`; there is no separate settings file. Quitting releases the app's effects and attempts to restore the Mac's native logo behavior and brightness mapping. If the logo remains at a fixed level after quitting, restart the Mac before testing further.
 
-The hardware controls use macOS interfaces that Apple does not document for third-party logo control. Compatibility depends on the Mac model and macOS version; the app reports when the controller is unavailable. The current build targets macOS 27 or later and an arm64 Mac with the illuminated logo hardware.
+Input Monitoring counts presses without storing text. Audio is measured live and no recordings are kept. The app does not require an account or send usage data to a server.
 
-The local DMG is for testing. A public build needs a stable Developer ID signature and notarization, followed by checks of Manual → Auto → Quit, Typing across apps, and a fresh-install permission flow on the target hardware. The release script is `scripts/release.sh`; it produces the app ZIP and drag-to-Applications DMG.
+## Build from source
+
+You need a compatible Mac and Xcode Command Line Tools. The release script compiles the Swift source, generates the icon, signs a local test app, and packages a ZIP and DMG:
+
+```sh
+./scripts/release.sh --local 1.66 166 /path/to/empty/output
+```
+
+The script refuses to overwrite an existing archive. Its `--distribution` mode requires your own Developer ID certificate, team ID, and notarytool profile. A public release should be signed, notarized, and tested on the target hardware.
+
+```text
+work/       Swift app, light controller, and reactive inputs
+scripts/    release packaging, app metadata, entitlements, icon generator
+tests/      typing countdown check
+assets/     README and app icon artwork
+outputs/    version 1.66 local DMG and ZIP
+```
+
+## Troubleshooting
+
+- **Logo stays dark:** check Logo illumination, hardware availability, the selected brightness level, and whether the Mac is awake. Try Still at a moderate Manual level.
+- **Typing only counts inside the app:** grant Input Monitoring to the installed copy, then quit and reopen it if macOS requests that step.
+- **Notifications appear but the logo does not flash:** grant Accessibility to the installed copy and use Test flash to separate banner detection from light output.
+- **Music does not react:** turn on React to music, grant System Audio Recording, and check that playback is coming from this Mac.
+- **Logo remains fixed after quitting:** restart the Mac to reload its native controller state.
+
+For reproducible bugs, use the [bug report form](.github/ISSUE_TEMPLATE/bug_report.yml). Do not post private logs or vulnerability details in a public issue.
+
+## Community and license
+
+Bug reports, accessibility feedback, feature ideas, and documentation improvements are welcome. Read [Contributing](CONTRIBUTING.md), the [Code of conduct](CODE_OF_CONDUCT.md), [Accessibility](ACCESSIBILITY.md), and the [Security policy](SECURITY.md) before submitting. The project is maintained by Paul Hoang with AI-assisted development and testing on compatible hardware.
+
+The source is **available for private personal, noncommercial use** under the [The Logo Thingy Personal Use License](LICENSE.md). It is not licensed for public redistribution or commercial use without written permission. The separate LaLune Dorée Emulator has its own license.
+
+Donations are optional and appreciated. If you enjoy the project, [visit IILalune on GitHub](https://github.com/IILalune) for ways to support future work.

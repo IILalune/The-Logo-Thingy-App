@@ -1,0 +1,29 @@
+name: Accessibility feedback
+description: Tell us about a barrier involving controls, readability, motion, flashing, or assistive technology.
+title: "[Accessibility]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You do not need to share a diagnosis or medical history. Describe what happens and what would help. This report is public: do not include private notifications, typed text, recordings, or contact details. Read the [accessibility statement](https://github.com/IILalune/The-Logo-Thingy-App/blob/Projects/ACCESSIBILITY.md) for current options and limits.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What is difficult or uncomfortable?
+      description: Name the screen, control, or light effect involved.
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: What would help? (optional)
+      description: It is fine if you do not know the solution.
+  - type: input
+    id: setup
+    attributes:
+      label: App version and setup (optional)
+      description: Include macOS, Mac model, or assistive technology only if relevant.
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else? (optional)

@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a light effect, control, or usability improvement.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check existing issues first. The logo is one controllable light source, and compatibility depends on the Mac model. Suggestions are welcome, but implementation is not guaranteed.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What experience would you like?
+      description: Describe the problem or use case.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior
+      description: Include timing, brightness range, transitions, or controls if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds (optional)
+  - type: textarea
+    id: context
+    attributes:
+      label: Other context (optional)
+      description: Remove personal data from examples and screenshots.

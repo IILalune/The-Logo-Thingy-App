@@ -1,0 +1,72 @@
+name: Bug report
+description: Report a light, control, installation, or permission problem.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve The Logo Thingy. For vulnerabilities, follow the [security policy](https://github.com/IILalune/The-Logo-Thingy-App/blob/Projects/SECURITY.md) instead of posting details here. Remove notification text, typed content, recordings, and personal information from screenshots or logs.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: "For example: 1.66"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: macOS version and Mac model
+      placeholder: "For example: macOS 27, MacBook Pro model and chip"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options:
+        - Downloaded DMG in Applications
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: lid
+    attributes:
+      label: Lid state
+      options:
+        - Open
+        - Closed, with awake external display
+        - Closed, on power
+        - Not relevant
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Relevant controls
+      description: Include brightness mode, effect, selected level, and any music, microphone, typing, or notification switches involved.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app...
+        2. Set brightness and effect...
+        3. The issue happens when...
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Say whether the physical logo, LIVE OUTPUT readout, or both differ from what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Other context (optional)
+      description: Share only information you are comfortable posting publicly. Do not attach recordings or typed text.
