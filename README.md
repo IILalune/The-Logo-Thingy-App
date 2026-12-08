@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/Projects/outputs/The%20Logo%20Thingy%201.66%20%28Local%29.dmg">
-    <img src="https://img.shields.io/badge/Download_for_macOS-.dmg-F5B628?style=for-the-badge&logo=apple&logoColor=white" alt="Download The Logo Thingy for macOS">
+    ⬇ Download for macOS (.dmg)
   </a><br>
   <sub>Version 1.66 · Local test build · macOS 27 or later · Apple Silicon · compatible illuminated-logo hardware</sub>
 </p>
