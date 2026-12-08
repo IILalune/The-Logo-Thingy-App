@@ -22,6 +22,8 @@ This is a hardware-specific project. The current download is a locally signed te
 
 Current release version is unofficial and will not have Apple developer ID. Please permit Apple security setting to run the App in Privacy Setting to proceed.
 
+Known problem with typing, working on a fix. 
+
 ## Features
 
 - **Still, Breathe, Pulse, and Typing** effects with smooth brightness transitions.
