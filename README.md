@@ -94,7 +94,7 @@ Input Monitoring counts presses without storing text. Audio is measured live and
 You need a compatible Mac and Xcode Command Line Tools. The release script compiles the Swift source, generates the icon, signs a local test app, and packages a ZIP and DMG:
 
 ```sh
-./scripts/release.sh --local 1.66 166 /path/to/empty/output
+./scripts/release.sh --local 1.66 67 /path/to/empty/output
 ```
 
 The script refuses to overwrite an existing archive. Its `--distribution` mode requires your own Developer ID certificate, team ID, and notarytool profile. A public release should be signed, notarized, and tested on the target hardware.

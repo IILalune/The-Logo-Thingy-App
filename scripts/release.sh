@@ -95,7 +95,6 @@ mv -n "$stage/release.zip" "$destination"
 if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then
     mkdir -p "$stage/installer"
     cp -R "$bundle" "$stage/installer/"
-    cp "$root/LICENSE.md" "$stage/installer/"
     ln -s /Applications "$stage/installer/Applications"
     hdiutil create -quiet -volname "$name" -srcfolder "$stage/installer" -format UDZO \
         -imagekey zlib-level=9 "$stage/release.dmg"
