@@ -1,0 +1,107 @@
+#!/bin/bash
+set -euo pipefail
+
+usage() {
+    printf 'Usage: %s --local|--distribution VERSION BUILD OUTPUT_DIRECTORY\n' "${0##*/}" >&2
+    printf 'Distribution requires LALUNE_DEVELOPER_ID, LALUNE_TEAM_ID, and LALUNE_NOTARY_PROFILE.\n' >&2
+    exit 2
+}
+
+[[ $# == 4 ]] || usage
+mode=$1
+version=$2
+build=$3
+output=$4
+[[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ && $build =~ ^[0-9]+$ ]] || usage
+
+signing=(--force --sign - --options runtime)
+case "$mode" in
+    --local) suffix=' (Local)' ;;
+    --distribution)
+        : "${LALUNE_DEVELOPER_ID:?Set this to the Developer ID Application identity in Keychain.}"
+        : "${LALUNE_TEAM_ID:?Set this to the same Apple team ID used for prior public releases.}"
+        : "${LALUNE_NOTARY_PROFILE:?Set this to an existing notarytool Keychain profile.}"
+        [[ $LALUNE_DEVELOPER_ID == 'Developer ID Application: '* && $LALUNE_TEAM_ID =~ ^[A-Z0-9]{10}$ ]] || usage
+        if ! security find-identity -v -p codesigning | grep -F "\"$LALUNE_DEVELOPER_ID\"" >/dev/null; then
+            printf 'The requested Developer ID Application identity is unavailable.\n' >&2
+            exit 1
+        fi
+        signing=(--force --sign "$LALUNE_DEVELOPER_ID" --options runtime --timestamp)
+        suffix=''
+        ;;
+    *) usage ;;
+esac
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+info_plist="$root/scripts/Info.plist"
+name="$(plutil -extract CFBundleDisplayName raw "$info_plist")"
+mkdir -p "$output"
+output="$(cd "$output" && pwd)"
+destination="$output/$name $version$suffix.zip"
+[[ ! -e $destination ]] || { printf 'Archive already exists: %s\n' "$destination" >&2; exit 1; }
+dmg_destination="$output/$name $version$suffix.dmg"
+[[ ! -e $dmg_destination ]] || { printf 'Disk image already exists: %s\n' "$dmg_destination" >&2; exit 1; }
+
+stage="$(mktemp -d "${TMPDIR:-/tmp}/lalune-release.XXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+bundle="$stage/$name.app"
+mkdir -p "$bundle/Contents/MacOS"
+cp "$info_plist" "$bundle/Contents/Info.plist"
+iconset="$stage/AppIcon.iconset"
+mkdir -p "$iconset" "$bundle/Contents/Resources"
+swift -module-cache-path "$stage/modules" "$root/scripts/make-icon.swift" "$stage/icon.png"
+for spec in '16 icon_16x16.png' '32 icon_16x16@2x.png' \
+            '32 icon_32x32.png' '64 icon_32x32@2x.png' \
+            '128 icon_128x128.png' '256 icon_128x128@2x.png' \
+            '256 icon_256x256.png' '512 icon_256x256@2x.png' \
+            '512 icon_512x512.png' '1024 icon_512x512@2x.png'; do
+    read -r pixels icon_name <<< "$spec"
+    sips -z "$pixels" "$pixels" "$stage/icon.png" --out "$iconset/$icon_name" >/dev/null
+done
+if [[ -n ${LALUNE_PREBUILT_ICON:-} ]]; then
+    cp "$LALUNE_PREBUILT_ICON" "$bundle/Contents/Resources/AppIcon.icns"
+else
+    iconutil -c icns "$iconset" -o "$bundle/Contents/Resources/AppIcon.icns"
+fi
+plutil -replace CFBundleShortVersionString -string "$version" "$bundle/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$build" "$bundle/Contents/Info.plist"
+swift_flags=(-module-cache-path "$stage/modules" -parse-as-library -O -target arm64-apple-macos27.0)
+swiftc "${swift_flags[@]}" -D LID_POWER_HELPER "$root/work/LidPower.swift" "$root/work/LogoHardware.swift" \
+    -o "$bundle/Contents/MacOS/LidPowerHelper"
+swiftc "${swift_flags[@]}" "$root/work/LidLune.swift" "$root/work/LogoPWM.swift" \
+    "$root/work/LogoHardware.swift" "$root/work/TypingInput.swift" "$root/work/LidPower.swift" \
+    "$root/work/NotificationBanners.swift" "$root/work/MicrophoneInput.swift" \
+    "$root/work/MusicInput.swift" \
+    -o "$bundle/Contents/MacOS/LidLune"
+
+codesign "${signing[@]}" "$bundle/Contents/MacOS/LidPowerHelper"
+codesign "${signing[@]}" --entitlements "$root/scripts/App.entitlements" "$bundle"
+codesign --verify --deep --strict "$bundle"
+
+if [[ $mode == --distribution ]]; then
+    # Preserve the app identity that macOS uses for Input Monitoring across releases.
+    requirement="anchor apple generic and identifier \"local.lalunedoree.lid\" and certificate leaf[subject.OU] = \"$LALUNE_TEAM_ID\""
+    codesign --verify -R "$requirement" "$bundle"
+    ditto -c -k --keepParent "$bundle" "$stage/notarize.zip"
+    xcrun notarytool submit "$stage/notarize.zip" --keychain-profile "$LALUNE_NOTARY_PROFILE" --wait
+    xcrun stapler staple "$bundle"
+    xcrun stapler validate "$bundle"
+fi
+
+ditto -c -k --keepParent "$bundle" "$stage/release.zip"
+unzip -tq "$stage/release.zip"
+mv -n "$stage/release.zip" "$destination"
+[[ ! -e $stage/release.zip ]] || { printf 'Another process created %s\n' "$destination" >&2; exit 1; }
+if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then
+    mkdir -p "$stage/installer"
+    cp -R "$bundle" "$stage/installer/"
+    cp "$root/LICENSE.md" "$stage/installer/"
+    ln -s /Applications "$stage/installer/Applications"
+    hdiutil create -quiet -volname "$name" -srcfolder "$stage/installer" -format UDZO \
+        -imagekey zlib-level=9 "$stage/release.dmg"
+    hdiutil verify -quiet "$stage/release.dmg"
+    mv -n "$stage/release.dmg" "$dmg_destination"
+    [[ ! -e $stage/release.dmg ]] || { printf 'Another process created %s\n' "$dmg_destination" >&2; exit 1; }
+fi
+printf '%s\n' "$destination"
+if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then printf '%s\n' "$dmg_destination"; fi
