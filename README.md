@@ -20,6 +20,8 @@ The Logo Thingy gives the lid logo a steady glow, a gentle breath, a rapid pulse
 
 This is a hardware-specific project. The current download is a locally signed test build, not a notarized public release. Check [Compatibility](#compatibility) before installing.
 
+Current release version is unofficial and will not have Apple developer ID. Please permit Apple security setting to run the App in Privacy Setting to proceed.
+
 ## Features
 
 - **Still, Breathe, Pulse, and Typing** effects with smooth brightness transitions.
