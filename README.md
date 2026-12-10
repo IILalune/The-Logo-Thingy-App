@@ -125,6 +125,6 @@ For reproducible bugs, use the [bug report form](.github/ISSUE_TEMPLATE/bug_repo
 
 Bug reports, accessibility feedback, feature ideas, and documentation improvements are welcome. Read [Contributing](CONTRIBUTING.md), the [Code of conduct](CODE_OF_CONDUCT.md), [Accessibility](ACCESSIBILITY.md), and the [Security policy](SECURITY.md) before submitting. The project is maintained by Paul Hoang with AI-assisted development and testing on compatible hardware.
 
-The source is **available for private personal, noncommercial use** under the [The Logo Thingy Personal Use License](LICENSE.md). It is not licensed for public redistribution or commercial use without written permission. The separate LaLune Dorée Emulator has its own license.
+The source is **available for private personal, noncommercial use** under the [The Logo Thingy Personal Use License](LICENSE.md). It is not licensed for public redistribution or commercial use without written permission.
 
 Donations are optional and appreciated. If you enjoy the project, [visit IILalune on GitHub](https://github.com/IILalune) for ways to support future work.
