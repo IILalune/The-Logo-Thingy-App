@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/ReadmeNight.svg" alt="A crescent moon and stars in a cloudy night sky"></p>
+
 <p align="center">
   <img src="assets/AppIcon.png" width="112" alt="The Logo Thingy icon">
 </p>
