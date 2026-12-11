@@ -4,6 +4,40 @@ import CoreAudio
 import Foundation
 import Synchronization
 
+enum MusicResponse {
+    static func brightness(for level: Double) -> Double {
+        pow(min(1, max(0, level)), 1.35)
+    }
+
+    static func reference(previous: Double, target: Double, elapsed: TimeInterval) -> Double {
+        max(target, 0.28, previous * exp(-max(0, elapsed) / 12.0))
+    }
+}
+
+// Detect short midrange rises relative to recent activity, without retaining audio.
+struct MidrangeRhythmDetector {
+    private var previous = 0.0
+    private var background = 0.0
+    private var envelope = 0.0
+    private var sinceAttack = 1.0
+
+    mutating func update(level: Double, elapsed: TimeInterval) -> Double {
+        let value = min(1, max(0, level.isFinite ? level : 0))
+        let dt = min(0.25, max(0, elapsed.isFinite ? elapsed : 0))
+        sinceAttack += dt
+        envelope *= exp(-dt / 0.15)
+        let rise = max(0, value - previous)
+        let threshold = max(0.025, background * 0.07)
+        if sinceAttack >= 0.14 && rise > threshold {
+            envelope = max(envelope, min(1, (rise - threshold) * 5.0))
+            sinceAttack = 0
+        }
+        previous = value
+        background += (value - background) * (1 - exp(-dt / 0.6))
+        return envelope
+    }
+}
+
 struct MusicFrame {
     let energy: Double
     let kick: Double
@@ -140,7 +174,9 @@ final class MusicInput {
                 mid += midAlpha * (sample - mid)
                 presence += presenceAlpha * (sample - presence)
                 let snare = mid - bass
-                let lead = sample - presence
+                // Favor the midrange where voices and many melodies sit,
+                // rather than the bright cymbal-heavy band above 1.6 kHz.
+                let lead = presence - bass
                 total += sample * sample
                 lowTotal += bass * bass
                 snareTotal += snare * snare

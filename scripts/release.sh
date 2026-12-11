@@ -32,6 +32,12 @@ case "$mode" in
     *) usage ;;
 esac
 
+if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
+    [[ $mode == --local ]] || { printf 'Sandbox experiment is restricted to local builds.\n' >&2; exit 1; }
+    [[ ${LALUNE_SKIP_DMG:-0} == 1 ]] || { printf 'Sandbox experiments are ZIP-only. Set LALUNE_SKIP_DMG=1.\n' >&2; exit 1; }
+    suffix=' (Sandbox Test)'
+fi
+
 root="$(cd "$(dirname "$0")/.." && pwd)"
 info_plist="$root/scripts/Info.plist"
 name="$(plutil -extract CFBundleDisplayName raw "$info_plist")"
@@ -44,9 +50,18 @@ dmg_destination="$output/$name $version$suffix.dmg"
 
 stage="$(mktemp -d "${TMPDIR:-/tmp}/lalune-release.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
-bundle="$stage/$name.app"
+if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
+    bundle="$stage/$name Sandbox Test.app"
+else
+    bundle="$stage/$name.app"
+fi
 mkdir -p "$bundle/Contents/MacOS"
 cp "$info_plist" "$bundle/Contents/Info.plist"
+if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
+    plutil -replace CFBundleIdentifier -string 'local.lalunedoree.lid.sandboxtest' "$bundle/Contents/Info.plist"
+    plutil -replace CFBundleName -string "$name Sandbox Test" "$bundle/Contents/Info.plist"
+    plutil -replace CFBundleDisplayName -string "$name Sandbox Test" "$bundle/Contents/Info.plist"
+fi
 iconset="$stage/AppIcon.iconset"
 mkdir -p "$iconset" "$bundle/Contents/Resources"
 swift -module-cache-path "$stage/modules" "$root/scripts/make-icon.swift" "$stage/icon.png"
@@ -74,8 +89,14 @@ swiftc "${swift_flags[@]}" "$root/work/LidLune.swift" "$root/work/LogoPWM.swift"
     "$root/work/MusicInput.swift" \
     -o "$bundle/Contents/MacOS/LidLune"
 
-codesign "${signing[@]}" "$bundle/Contents/MacOS/LidPowerHelper"
-codesign "${signing[@]}" --entitlements "$root/scripts/App.entitlements" "$bundle"
+if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
+    codesign "${signing[@]}" --identifier 'local.lalunedoree.lid.sandboxtest.helper' \
+        --entitlements "$root/scripts/HelperSandboxTest.entitlements" "$bundle/Contents/MacOS/LidPowerHelper"
+    codesign "${signing[@]}" --entitlements "$root/scripts/SandboxTestBacklight.entitlements" "$bundle"
+else
+    codesign "${signing[@]}" "$bundle/Contents/MacOS/LidPowerHelper"
+    codesign "${signing[@]}" --entitlements "$root/scripts/App.entitlements" "$bundle"
+fi
 codesign --verify --deep --strict "$bundle"
 
 if [[ $mode == --distribution ]]; then
@@ -88,16 +109,44 @@ if [[ $mode == --distribution ]]; then
     xcrun stapler validate "$bundle"
 fi
 
-ditto -c -k --keepParent "$bundle" "$stage/release.zip"
+mkdir -p "$stage/zip-payload"
+cp -R "$bundle" "$stage/zip-payload/"
+if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
+    cp "$root/SANDBOX_TESTING.md" "$stage/zip-payload/Read Me First.md"
+else
+    cp "$root/INSTALL.txt" "$stage/zip-payload/Read Me First.txt"
+    cp "$root/INSTALL.html" "$stage/zip-payload/Read Me First.html"
+fi
+ditto -c -k "$stage/zip-payload" "$stage/release.zip"
 unzip -tq "$stage/release.zip"
 mv -n "$stage/release.zip" "$destination"
 [[ ! -e $stage/release.zip ]] || { printf 'Another process created %s\n' "$destination" >&2; exit 1; }
 if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then
     mkdir -p "$stage/installer"
     cp -R "$bundle" "$stage/installer/"
+    cp "$root/INSTALL.html" "$stage/installer/Read Me First.html"
     ln -s /Applications "$stage/installer/Applications"
-    hdiutil create -quiet -volname "$name" -srcfolder "$stage/installer" -format UDZO \
-        -imagekey zlib-level=9 "$stage/release.dmg"
+    mkdir -p "$stage/installer/.background" "$stage/mount"
+    swift -module-cache-path "$stage/modules" "$root/scripts/make-dmg-background.swift" "$stage/installer/.background/welcome.png"
+    # A unique volume name prevents Finder from applying the layout to an
+    # older, already-mounted test image with the same display name.
+    hdiutil create -quiet -volname "$name $version" -srcfolder "$stage/installer" -format UDRW "$stage/writable.dmg"
+    hdiutil attach -quiet -nobrowse -mountpoint "$stage/mount" "$stage/writable.dmg"
+    if ! osascript "$root/scripts/style-dmg.applescript" "$stage/mount"; then
+        hdiutil detach -quiet "$stage/mount"
+        exit 1
+    fi
+    for attempt in {1..10}; do
+        [[ -s "$stage/mount/.DS_Store" ]] && break
+        sleep 1
+    done
+    if [[ ! -s "$stage/mount/.DS_Store" ]]; then
+        printf 'Finder did not save the installer layout.\n' >&2
+        hdiutil detach -quiet "$stage/mount"
+        exit 1
+    fi
+    hdiutil detach -quiet "$stage/mount"
+    hdiutil convert -quiet "$stage/writable.dmg" -format UDZO -imagekey zlib-level=9 -o "$stage/release.dmg"
     hdiutil verify -quiet "$stage/release.dmg"
     mv -n "$stage/release.dmg" "$dmg_destination"
     [[ ! -e $stage/release.dmg ]] || { printf 'Another process created %s\n' "$dmg_destination" >&2; exit 1; }

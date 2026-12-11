@@ -84,7 +84,7 @@ final class LidPowerHelper {
             if received != 1 || cancel != 67 {
                 if let system = LogoHardware() {
                     if restoreMapping {
-                        let defaults = UserDefaults(suiteName: "local.lalunedoree.lid") ?? .standard
+                        let defaults = UserDefaults(suiteName: Bundle.main.bundleIdentifier ?? "local.lalunedoree.lid") ?? .standard
                         for attempt in 0..<4 {
                             if system.restoreBrightnessMapping(defaults: defaults) { break }
                             if attempt < 3 { Thread.sleep(forTimeInterval: 0.08) }
@@ -277,12 +277,27 @@ final class LogoPowerRecovery {
     private var input: Pipe?
     private var process: Process?
     private let setting: Setting
-    var isActive: Bool { input != nil }
+    var isActive: Bool { input != nil && process?.isRunning == true }
+
+    #if RECOVERY_TEST
+    var executableOverride: URL?
+    var processIdentifierForTesting: Int32? { process?.processIdentifier }
+    #endif
 
     init(_ setting: Setting = .logoPower) { self.setting = setting }
 
     func start(restorePowerOn: Bool = true) -> Bool {
-        guard input == nil, let executable = Bundle.main.url(forAuxiliaryExecutable: "LidPowerHelper") else {
+        if input != nil && process?.isRunning != true {
+            try? input?.fileHandleForWriting.close()
+            input = nil
+            process = nil
+        }
+        #if RECOVERY_TEST
+        let executable = executableOverride ?? Bundle.main.url(forAuxiliaryExecutable: "LidPowerHelper")
+        #else
+        let executable = Bundle.main.url(forAuxiliaryExecutable: "LidPowerHelper")
+        #endif
+        guard input == nil, let executable else {
             return false
         }
         let task = Process()

@@ -1,0 +1,43 @@
+THE LOGO THINGY — INSTALLATION
+
+1. Copy The Logo Thingy.app to Applications, then open the copy there.
+
+2. This build is locally signed and is not notarized by Apple. macOS may
+   say it cannot check the app for malicious software and offer Move to
+   Trash. That warning is written by macOS and cannot be customized by the
+   app. Choose Done if you want to stop and check the source first.
+
+3. Only if you trust the source and have verified your download, you may
+   choose to open the app: after the blocked launch, open System Settings >
+   Privacy & Security, find the message about The Logo Thingy, and choose
+   Open Anyway if macOS offers it. Follow the system prompts. This is a
+   decision for this app; you do not need to disable Gatekeeper globally.
+
+4. A warning that the app is damaged, has been modified, or will damage
+   your computer is different. Do not override it. Stop and obtain a fresh
+   copy from a source you trust, or contact the maintainer.
+
+PRIVACY
+
+Logo control does not require keyboard, microphone, system audio, or
+Accessibility access. Each is optional and can be declined or revoked in
+System Settings > Privacy & Security:
+
+* Typing across apps uses Input Monitoring while Typing is active. It counts
+  key events and timing without saving typed text. Without access it counts
+  only within the app.
+* Music uses System Audio Recording while Music is on. It measures playback
+  live in memory and does not save recordings.
+* Microphone uses Microphone access when enabled and another app is using the
+  default microphone. It measures live volume and does not save recordings.
+* Notification flashes use Accessibility to check the structure and IDs of
+  visible notification banners, not their message text. macOS Accessibility
+  grants broader control than this feature uses; grant it only if comfortable.
+
+Turn off a feature to stop its monitoring. Settings are stored locally.
+Optional Open at login registers the app with macOS. Clamshell can keep the
+Mac awake on power. Logo control uses undocumented macOS hardware interfaces.
+Review the source before trusting a build; local signing does not independently
+verify who made it or guarantee that it is safe.
+
+Apple's guidance: https://support.apple.com/en-us/102445

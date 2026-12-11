@@ -44,31 +44,70 @@ enum MusicStyle: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+enum MusicControlMode: String, CaseIterable, Identifiable {
+    case automatic = "Auto Detect"
+    case manual = "Manual"
+    var id: Self { self }
+}
+
 enum MusicPreset: String, CaseIterable, Identifiable {
+    case automatic = "Auto Detect"
     case rap = "Rap"
     case trap = "Trap"
     case bass = "Bass"
     case jazz = "Jazz"
     case edm = "High energy EDM"
+    case pop = "Pop"
+    case rock = "Rock"
+    case house = "House"
+    case lofi = "Lo-fi"
+    case classical = "Classical"
+    case rnb = "R&B"
+    case funk = "Funk"
+    case acoustic = "Acoustic"
+    case ambient = "Ambient"
+    case drumAndBass = "Drum & Bass"
     case custom = "Custom"
     var id: Self { self }
     var settings: (rate: Double, depth: Double, drop: Double, kick: Double, snare: Double, decay: Double)? {
         switch self {
+        case .automatic: (5.0, 0.82, 0.60, 1.0, 1.0, 0.15)
         case .rap: (2.4, 0.90, 0.55, 1.0, 0.95, 0.15)
         case .trap: (2.8, 0.95, 0.85, 1.0, 0.75, 0.18)
         case .bass: (3.2, 1.0, 1.0, 1.0, 0.55, 0.16)
         case .jazz: (3.0, 0.82, 0.70, 0.80, 1.0, 0.20)
         case .edm: (4.2, 1.0, 1.0, 1.0, 0.85, 0.10)
+        case .pop: (2.8, 0.78, 0.50, 0.90, 0.90, 0.16)
+        case .rock: (3.4, 0.90, 0.55, 0.85, 1.0, 0.14)
+        case .house: (3.0, 0.85, 0.70, 1.0, 0.65, 0.16)
+        case .lofi: (2.0, 0.58, 0.25, 0.85, 0.70, 0.23)
+        case .classical: (1.8, 0.52, 0.35, 0.65, 0.80, 0.25)
+        case .rnb: (2.4, 0.72, 0.45, 1.0, 0.80, 0.19)
+        case .funk: (3.6, 0.82, 0.40, 0.90, 1.0, 0.13)
+        case .acoustic: (2.1, 0.58, 0.25, 0.75, 0.85, 0.21)
+        case .ambient: (1.4, 0.42, 0.30, 0.80, 0.65, 0.28)
+        case .drumAndBass: (4.8, 0.95, 0.80, 1.0, 0.95, 0.11)
         case .custom: nil
         }
     }
     var detail: String {
         switch self {
+        case .automatic: "Follows detected kick and snare accents."
         case .rap: "Keeps the groove on kick and snare."
         case .trap: "Follows deep kicks and strong drops; skips many quick hats."
         case .bass: "Favors low hits and gives drops extra punch."
         case .jazz: "Follows softer snare accents and dynamic rises."
         case .edm: "Responds quickly to driving beats and big drops."
+        case .pop: "Balances the beat with a softer glow."
+        case .rock: "Follows energetic drums and snare accents."
+        case .house: "Emphasizes steady kicks and flowing grooves."
+        case .lofi: "Gentle, unhurried accents for laid-back tracks."
+        case .classical: "Soft, restrained accents for dynamic passages."
+        case .rnb: "Smooth low-end grooves and softer accents."
+        case .funk: "Follows lively kick and snare rhythms."
+        case .acoustic: "Gentle accents for organic instruments."
+        case .ambient: "A calm glow with restrained accents."
+        case .drumAndBass: "Quick accents for fast drums and bass."
         case .custom: "Use the sliders below to shape your own response."
         }
     }
@@ -164,7 +203,12 @@ struct ReactiveLight {
     func output(over base: Double) -> Double {
         guard active else { return base }
         let level = ManualLightness.level(for: base)
-        var mixed = musicStill.map { level * (1 - $0.blend + $0.brightness * $0.blend) } ?? level
+        // Music is an overlay, not a multiplier of the user's Still/Manual
+        // level. A strong hit may therefore reach full logo output even when
+        // the resting level is intentionally low; silence still returns to it.
+        var mixed = musicStill.map {
+            level + (max(level, $0.brightness) - level) * $0.blend
+        } ?? level
         mixed += (1 - mixed) * 0.90 * audio
         if let flash { mixed += (flash.target - mixed) * flash.weight(at: time) }
         return ManualLightness.output(for: mixed)
@@ -260,6 +304,7 @@ final class LogoModel: ObservableObject {
     @Published private(set) var musicStatus = MusicStatus.off
     @Published private(set) var musicSensitivity =
         UserDefaults.standard.object(forKey: "MusicSensitivity") as? Double ?? 1.0
+    @Published private(set) var leadSensitivity = SavedSetting.number("MusicLeadSensitivity", fallback: 1, range: 0.5...2)
     @Published private(set) var musicBeatEmphasis =
         UserDefaults.standard.object(forKey: "MusicFlashDepth") as? Double ?? 0.85
     @Published private(set) var musicFlashRate =
@@ -270,6 +315,8 @@ final class LogoModel: ObservableObject {
         MusicPreset(rawValue: UserDefaults.standard.string(forKey: "MusicPreset") ?? "") ?? .custom
     @Published private(set) var musicStyle =
         MusicStyle(rawValue: UserDefaults.standard.string(forKey: "MusicStyle") ?? "") ?? .beat
+    @Published private(set) var musicControlMode =
+        MusicControlMode(rawValue: UserDefaults.standard.string(forKey: "MusicControlMode") ?? "") ?? .automatic
 
     private lazy var lidPower = LidPowerSession { [weak self] status in
         guard let self, self.clamshellPower != status else { return }
@@ -366,6 +413,7 @@ final class LogoModel: ObservableObject {
     private var previousBeat = 0.0
     private var previousDrop = 0.0
     private var previousMusicEnergy = 0.0
+    private var midrangeRhythm = MidrangeRhythmDetector()
     private var beatAccent = 0.0
     private var dropAccent = 0.0
     private var lastBeatAccent = -Double.infinity
@@ -1139,7 +1187,10 @@ final class LogoModel: ObservableObject {
 
     func enableTypingAcrossApps() {
         if CGPreflightListenEventAccess() || CGRequestListenEventAccess() {
-            startTyping(recheckPermission: true)
+            // Recreate only the listener, preserving the user's macOS permission.
+            typingInput = nil
+            typingAcrossApps = false
+            startTyping()
             if typingAcrossApps { return }
         }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
@@ -1257,6 +1308,12 @@ final class LogoModel: ObservableObject {
         UserDefaults.standard.set(musicSensitivity, forKey: "MusicSensitivity")
     }
 
+    func setLeadSensitivity(_ value: Double) {
+        guard value.isFinite else { return }
+        leadSensitivity = min(2, max(0.5, value))
+        UserDefaults.standard.set(leadSensitivity, forKey: "MusicLeadSensitivity")
+    }
+
     func setMusicBeatEmphasis(_ value: Double) {
         musicBeatEmphasis = min(1, max(0, value))
         musicPreset = .custom
@@ -1301,6 +1358,13 @@ final class LogoModel: ObservableObject {
         previousBeat = 0
         previousDrop = 0
         previousMusicEnergy = 0
+        midrangeRhythm = MidrangeRhythmDetector()
+    }
+
+    func setMusicControlMode(_ value: MusicControlMode) {
+        musicControlMode = value
+        midrangeRhythm = MidrangeRhythmDetector()
+        UserDefaults.standard.set(value.rawValue, forKey: "MusicControlMode")
     }
 
     private func refreshMusic() {
@@ -1336,6 +1400,7 @@ final class LogoModel: ObservableObject {
         previousBeat = 0
         previousDrop = 0
         previousMusicEnergy = 0
+        midrangeRhythm = MidrangeRhythmDetector()
         lastMusicFrame = -.infinity
         lastBeatAccent = -.infinity
         musicStatus = .off
@@ -1430,16 +1495,23 @@ final class LogoModel: ObservableObject {
         let smoothed = microphoneRamp?.advance(toward: incoming, at: time, rate: rate) ?? 0
         if smoothed == 0 && incoming == 0 { microphoneRamp = nil }
         let music = musicInput?.frame ?? .silent
-        let settings = musicPreset.settings
-        let beat = max(music.kick * (settings?.kick ?? 1),
-                       music.snare * (settings?.snare ?? 1))
+        let auto = musicControlMode == .automatic
+        let settings = (auto ? MusicPreset.automatic : musicPreset).settings
+        let sensitivity = auto ? 1.0 : musicSensitivity
+        let emphasis = auto ? 0.82 : musicBeatEmphasis
+        let dropImpact = auto ? 0.60 : musicDropImpact
+        let flashRate = auto ? 5.0 : musicFlashRate
         let drop = music.drop
         let elapsed = lastMusicFrame.isFinite ? max(0, time - lastMusicFrame) : 0
         lastMusicFrame = time
+        let midrangeBeat = auto && musicStyle == .beat
+            ? midrangeRhythm.update(level: music.lead, elapsed: elapsed) : 0
+        let beat = max(music.kick * (settings?.kick ?? 1),
+                       music.snare * (settings?.snare ?? 1), midrangeBeat * 0.85)
         beatAccent *= exp(-elapsed / (settings?.decay ?? 0.11))
         dropAccent *= exp(-elapsed / 0.20)
         let strongDrop = drop > previousDrop + 0.04 && drop > 0.12
-        let jazzRise = musicPreset == .jazz && music.energy - previousMusicEnergy > 0.10 && beat > 0.08
+        let jazzRise = !auto && musicPreset == .jazz && music.energy - previousMusicEnergy > 0.10 && beat > 0.08
         if (strongDrop || jazzRise) && time - lastDropAccent >= 0.24 {
             let accent = jazzRise ? max(drop, min(1, (music.energy - previousMusicEnergy) * 2.5)) : drop
             dropAccent = max(dropAccent, accent)
@@ -1447,9 +1519,9 @@ final class LogoModel: ObservableObject {
             lastDropAccent = time
         }
         if (beat > previousBeat + 0.025 && beat > 0.06 &&
-            time - lastBeatAccent >= 1 / musicFlashRate) ||
+            time - lastBeatAccent >= 1 / flashRate) ||
            (strongDrop && time - lastBeatAccent >= 0.10) {
-            beatAccent = max(beatAccent, beat + musicDropImpact * drop * 0.90)
+            beatAccent = max(beatAccent, beat + dropImpact * drop * 0.90)
             lastBeatAccent = time
         }
         previousBeat = beat
@@ -1465,23 +1537,24 @@ final class LogoModel: ObservableObject {
         if silent { beatAccent = 0; dropAccent = 0 }
         switch musicStyle {
         case .beat:
-            musicTarget = silent ? 0 : min(1, musicSensitivity *
-                (0.35 * music.energy + musicBeatEmphasis * 0.95 * beatAccent))
+            musicTarget = silent ? 0 : min(1, sensitivity *
+                (0.35 * music.energy + emphasis * 0.95 * beatAccent))
         case .lead:
-            musicTarget = silent ? 0 : min(1, musicSensitivity *
-                (0.16 * music.energy + musicBeatEmphasis * 0.78 * music.lead +
-                 musicDropImpact * 0.95 * dropAccent))
+            let leadGain = auto ? 1.0 : leadSensitivity
+            musicTarget = silent ? 0 : min(1, sensitivity *
+                (0.16 * music.energy + emphasis * 0.78 * min(1, music.lead * leadGain) +
+                 dropImpact * 0.95 * dropAccent))
         }
         if musicTarget > 0, musicRamp == nil { musicRamp = BrightnessRamp(level: 0, at: time) }
         let currentMusicLevel = musicRamp?.level ?? 0
-        let currentOutputFraction = min(1, currentMusicLevel / (0.78 * musicPeakReference))
+        let currentOutputFraction = min(1, currentMusicLevel / musicPeakReference)
         let targetReference = max(musicTarget, musicPeakReference)
-        let targetOutputFraction = min(1, musicTarget / (0.78 * targetReference))
-        let musicRate = musicTarget >= currentMusicLevel ? 36.0
+        let targetOutputFraction = min(1, musicTarget / targetReference)
+        let musicRate = musicTarget >= currentMusicLevel ? 20.0
             : 10.0 + 24.0 * currentOutputFraction * currentOutputFraction +
               8.0 * max(0, currentOutputFraction - targetOutputFraction)
         let musicLevel = musicRamp?.advance(toward: musicTarget, at: time, rate: musicRate) ?? 0
-        musicPeakReference = max(musicTarget, 0.28, musicPeakReference * exp(-elapsed / 6.0))
+        musicPeakReference = MusicResponse.reference(previous: musicPeakReference, target: musicTarget, elapsed: elapsed)
         if musicLevel == 0 && musicTarget == 0 { musicRamp = nil }
         let musicActive = musicInput != nil && effect == .steady
         let mixTarget = musicActive && time - lastAudibleMusicAt < 0.75 ? 1.0 : 0.0
@@ -1489,19 +1562,21 @@ final class LogoModel: ObservableObject {
                                             rate: mixTarget > 0 ? 18 : 8) ?? 0
         if musicMix == 0 && mixTarget == 0 { musicMixRamp = nil }
         let stillMusic = effect == .steady && musicMixRamp != nil
-        let normalizedMusic = min(1, musicLevel / (0.78 * musicPeakReference))
-        return ReactiveLight(audio: stillMusic ? smoothed : max(smoothed, musicLevel),
-                             musicStill: stillMusic ? (pow(normalizedMusic, 0.60), musicMix) : nil,
+        let normalizedMusic = min(1, musicLevel / musicPeakReference)
+        return ReactiveLight(audio: stillMusic ? smoothed : max(smoothed, MusicResponse.brightness(for: musicLevel)),
+                             musicStill: stillMusic ? (MusicResponse.brightness(for: normalizedMusic), musicMix) : nil,
                              flash: notificationFlash, time: time)
     }
 
     private func startTyping(recheckPermission: Bool = false) {
         guard controlsActive, enabled, effect == .typing, !outputSuspended, !sleeping else { return }
-        if typingInput == nil || (recheckPermission && !typingAcrossApps && CGPreflightListenEventAccess()) {
+        if typingInput == nil {
             let monitor = TypingInput { [weak self] time in self?.recordKey(at: time) }
             typingInput = monitor
             monitor.start()
             typingAcrossApps = monitor.isGlobal
+        } else if recheckPermission, let monitor = typingInput, !monitor.isGlobal {
+            typingAcrossApps = monitor.retryGlobal()
         }
     }
 
@@ -1605,9 +1680,8 @@ final class LogoModel: ObservableObject {
                     }
                     guard self.enabled else { return }
                     if self.typingAcrossApps, self.typingInput?.isGlobal == false {
-                        self.typingInput = nil
                         self.typingAcrossApps = false
-                        self.startTyping()
+                        self.startTyping(recheckPermission: true)
                     }
                     if self.effect == .typing, !self.typingAcrossApps, now - lastTypingPermissionCheck >= 1 {
                         lastTypingPermissionCheck = now
@@ -1897,8 +1971,36 @@ final class LogoModel: ObservableObject {
     }
 }
 
-private let gold = Color(red: 0.98, green: 0.78, blue: 0.40)
-private let ink = Color(red: 0.085, green: 0.077, blue: 0.12)
+private let gold = Color(nsColor: NSColor(name: nil) { appearance in
+    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        ? NSColor(srgbRed: 0.98, green: 0.78, blue: 0.40, alpha: 1)
+        : NSColor(srgbRed: 0.52, green: 0.32, blue: 0.09, alpha: 1)
+})
+private struct AppearanceBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var sky = false
+
+    private var color: Color {
+        if sky {
+            return scheme == .dark ? Color(red: 0.055, green: 0.05, blue: 0.09)
+                : Color(red: 0.28, green: 0.29, blue: 0.37)
+        }
+        return scheme == .dark ? Color(red: 0.085, green: 0.077, blue: 0.12)
+            : Color(red: 0.965, green: 0.937, blue: 0.865)
+    }
+
+    var body: some View {
+        color.animation(reduceMotion ? nil : .easeInOut(duration: 1.1), value: scheme)
+    }
+}
+private func interfaceColorScheme(_ appearance: String) -> ColorScheme? {
+    switch appearance {
+    case "Light": .light
+    case "Dark": .dark
+    default: nil
+    }
+}
 private let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 private let productName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "The Logo Thingy"
 private let productByline = "A LaLune Dorée product"
@@ -1907,6 +2009,7 @@ struct PixelMoon: View, Animatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     var level: Double
+    private let skyGold = Color(red: 0.98, green: 0.78, blue: 0.40)
 
     private static let crescent: [(x: Int, y: Int, shade: Double)] = {
         var pixels: [(Int, Int, Double)] = []
@@ -1949,6 +2052,8 @@ struct PixelMoon: View, Animatable {
         "..s....",
         "...s..."
     ]
+    private static let bird = [".xx...xx.", "x..x.x..x", "....x...."]
+    private static let star = ["..x..", "..x..", "xxxxx", "..x..", "..x.."]
 
     var animatableData: Double {
         get { level }
@@ -1960,7 +2065,7 @@ struct PixelMoon: View, Animatable {
             nightSky(at: reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate)
         }
         .background {
-            RadialGradient(colors: [gold.opacity(0.01 + 0.38 * pow(level, 1.28)), gold.opacity(0.06 * level), .clear],
+            RadialGradient(colors: [skyGold.opacity(0.01 + 0.38 * pow(level, 1.28)), skyGold.opacity(0.06 * level), .clear],
                            center: .center, startRadius: 12, endRadius: 105)
         }
         .accessibilityHidden(true)
@@ -1988,7 +2093,7 @@ struct PixelMoon: View, Animatable {
                 let shimmer = 0.12 * (1 + sin(time * 1.45 + Double(index) * 1.7)) / 2
                 let rect = CGRect(x: center.x + Double(x) * unit, y: center.y + Double(y) * unit,
                                   width: x == 18 ? 6 : 3, height: x == 18 ? 6 : 3)
-                context.fill(Path(rect), with: .color(gold.opacity((x == 18 ? 0.44 : 0.21) + shimmer)))
+                context.fill(Path(rect), with: .color(skyGold.opacity((x == 18 ? 0.44 : 0.21) + shimmer)))
             }
             if time != 0 { drawVisitors(in: context, size: size, time: time) }
         }
@@ -2005,12 +2110,20 @@ struct PixelMoon: View, Animatable {
     }
 
     private func drawVisitors(in context: GraphicsContext, size: CGSize, time: TimeInterval) {
+        let birdProgress = (time + 12).truncatingRemainder(dividingBy: 23) / 23
+        drawSprite(Self.bird, colors: ["x": Color(red: 0.76, green: 0.68, blue: 0.72).opacity(0.65)],
+                   x: size.width + 8 - birdProgress * (size.width + 35),
+                   y: 26 + 5 * sin(birdProgress * 13), unit: 2, in: context)
+        let starProgress = (time + 7).truncatingRemainder(dividingBy: 18) / 18
+        drawSprite(Self.star, colors: ["x": Color(red: 0.98, green: 0.78, blue: 0.40).opacity(0.65)],
+                   x: -12 + starProgress * (size.width + 24),
+                   y: size.height - 48 + 7 * sin(starProgress * 12), unit: 1.5, in: context)
         let phase = time.truncatingRemainder(dividingBy: 34)
         if (3...9).contains(phase) {
             let progress = (phase - 3) / 6
             let cloak = Color(red: 0.34, green: 0.28, blue: 0.47)
-            drawSprite(Self.rider, colors: ["x": cloak, "c": gold.opacity(0.38),
-                                           "b": gold.opacity(0.33), "f": gold.opacity(0.49)],
+            drawSprite(Self.rider, colors: ["x": cloak, "c": skyGold.opacity(0.38),
+                                           "b": skyGold.opacity(0.33), "f": skyGold.opacity(0.49)],
                        x: -39 + progress * (size.width + 39),
                        y: size.height - 24 + 3 * sin(progress * 14), unit: 2, in: context)
         } else if (16...23).contains(phase) {
@@ -2018,7 +2131,7 @@ struct PixelMoon: View, Animatable {
             let red = Color(red: 0.63, green: 0.19, blue: 0.32)
             drawSprite(Self.balloon, colors: ["r": red.opacity(0.79), "d": red.opacity(0.61),
                                              "h": Color(red: 0.83, green: 0.38, blue: 0.45),
-                                             "s": gold.opacity(0.3)],
+                                             "s": skyGold.opacity(0.3)],
                        x: size.width * (0.80 + progress * 0.14) + 3 * sin(progress * 11),
                        y: size.height - 9 - progress * (size.height + 25), unit: 2, in: context)
         } else if (27...28.2).contains(phase) {
@@ -2030,7 +2143,7 @@ struct PixelMoon: View, Animatable {
                 let tail = Double(pixel)
                 let rect = CGRect(x: (x - tail * 4).rounded(), y: (y - tail).rounded(),
                                   width: pixel == 0 ? 4 : 3, height: pixel == 0 ? 3 : 2)
-                context.fill(Path(rect), with: .color(gold.opacity(fade * (0.72 - tail * 0.11))))
+                context.fill(Path(rect), with: .color(skyGold.opacity(fade * (0.72 - tail * 0.11))))
             }
         }
     }
@@ -2056,6 +2169,27 @@ enum InterfaceScale: Int, CaseIterable, Identifiable {
 
     var id: Self { self }
     var factor: CGFloat { CGFloat(rawValue) / 100 }
+}
+
+private struct AppearancePicker: View, Equatable {
+    @AppStorage("InterfaceAppearance") private var appearance = "System"
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool { true }
+
+    var body: some View {
+        HStack {
+            Text("Appearance").font(.subheadline)
+            Spacer(minLength: 8)
+            Picker("Appearance", selection: $appearance) {
+                Text("System").tag("System")
+                Text("Light").tag("Light")
+                Text("Dark").tag("Dark")
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(width: 190)
+        }
+    }
 }
 
 private struct InterfaceScalePicker: View, Equatable {
@@ -2116,7 +2250,7 @@ struct MainView: View {
 
             PixelMoon(level: model.level)
                 .frame(height: 145)
-                .background(Color.black.opacity(0.21), in: RoundedRectangle(cornerRadius: 12))
+                .background { AppearanceBackground(sky: true).clipShape(RoundedRectangle(cornerRadius: 12)) }
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(gold.opacity(0.22)))
                 .animation(.linear(duration: 0.035), value: model.level)
 
@@ -2141,7 +2275,7 @@ struct MainView: View {
                     .tint(gold)
                     .disabled(!model.available)
                 if !model.logoControlAllowed {
-                    controlDescription("Off by default. Your Mac continues controlling its logo until you allow this app to take over.")
+                    controlDescription("Off by default; macOS controls the logo.")
                 }
                 if model.enabled {
                     VStack(alignment: .leading, spacing: 3) {
@@ -2192,7 +2326,7 @@ struct MainView: View {
                                             in: RoundedRectangle(cornerRadius: 7))
                                 .overlay(RoundedRectangle(cornerRadius: 7)
                                     .strokeBorder(gold.opacity(model.effect == effect ? 0.65 : 0.16)))
-                                .foregroundStyle(model.effect == effect ? gold : Color.white)
+                                .foregroundStyle(model.effect == effect ? gold : Color.primary)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -2246,10 +2380,21 @@ struct MainView: View {
 
             ReactiveLightControls(model: model, showsDetails: true)
 
+            DisclosureGroup("Privacy & permissions") {
+                VStack(alignment: .leading, spacing: 8) {
+                    controlDescription("Typing uses Input Monitoring across apps and counts presses, not text. Music uses System Audio Recording; Microphone uses microphone access. Audio is measured live and recordings are not saved.")
+                    controlDescription("Notification flashes use Accessibility to detect banner structure, not message text. Accessibility grants broader control of your Mac than this feature uses.")
+                    controlDescription("These permissions are optional. Turn features off to stop monitoring, or revoke access in System Settings → Privacy & Security.")
+                }
+                .padding(.top, 6)
+            }
+            .font(.caption)
+            .tint(gold)
+
             if let status {
                 Text(status)
                     .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.67))
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -2260,6 +2405,7 @@ struct MainView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
+                AppearancePicker().equatable()
                 InterfaceScalePicker(selection: $interfaceScale, current: interfaceScale)
                     .equatable()
                 Toggle("Keep in menu bar", isOn: Binding(get: { model.showInMenuBar }, set: model.setShowInMenuBar))
@@ -2270,9 +2416,8 @@ struct MainView: View {
         }
         .padding(25)
         .frame(width: logicalWidth)
-        .foregroundStyle(.white)
-        .background(ink)
-        .preferredColorScheme(.dark)
+        .foregroundStyle(.primary)
+        .background { AppearanceBackground() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.open()
         }
@@ -2337,15 +2482,14 @@ struct MainView: View {
                          description: "Higher values make brightness changes more gradual.")
             HStack {
                 Text(model.typingAcrossApps ? "Counting keys across apps" : "Counting keys in this app")
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(.secondary)
                 Spacer()
-                if !model.typingAcrossApps {
-                    Button("Enable across apps", action: model.enableTypingAcrossApps)
-                }
+                Button(model.typingAcrossApps ? "Reconnect" : "Enable across apps",
+                       action: model.enableTypingAcrossApps)
             }
             .font(.caption)
             if !model.typingAcrossApps {
-                controlDescription("Input Monitoring is required after a new install. Allow the installed copy in System Settings, then quit and reopen it if macOS asks. The app counts presses, never typed text.")
+                controlDescription("Allow the app in Privacy & Security → Input Monitoring, then reopen it. Counts presses, not text.")
             }
         }
         .tint(gold)
@@ -2364,18 +2508,18 @@ struct MainView: View {
                     .accessibilityLabel(title)
                     .accessibilityValue(display)
                     .accessibilityHint(description)
+                    .help(description)
                 Text(display)
                     .monospacedDigit()
                     .frame(width: 52, alignment: .trailing)
             }
-            controlDescription(description)
         }
     }
 
     private func controlDescription(_ description: String) -> some View {
         Text(description)
             .font(.caption)
-            .foregroundStyle(.white.opacity(0.67))
+            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -2452,12 +2596,17 @@ private struct ReactiveLightControls: View {
             if model.reactToMicrophone {
                 microphoneDetails
             }
-            Toggle("React to music", isOn: Binding(
-                get: { model.reactToMusic }, set: model.setReactToMusic))
-                .help("Listens to Mac playback only while this switch is on. No audio is saved.")
-            if model.reactToMusic {
-                musicDetails
+            VStack(alignment: .leading, spacing: 11) {
+                Toggle("Music", isOn: Binding(
+                    get: { model.reactToMusic }, set: model.setReactToMusic))
+                    .help("Listens to Mac playback only while this switch is on. No audio is saved.")
+                if model.reactToMusic {
+                    musicDetails
+                }
             }
+            .padding(12)
+            .background(gold.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(gold.opacity(0.17)))
         }
         .toggleStyle(.switch)
         .tint(gold)
@@ -2506,26 +2655,15 @@ private struct ReactiveLightControls: View {
                     ForEach(MusicStyle.allCases) { style in Text(style.rawValue).tag(style) }
                 }
                 .pickerStyle(.segmented)
-            if showsDetails {
-                Text(model.musicStyle == .beat
-                     ? "Beat follows kick and snare accents."
-                     : "Lead follows the upper frequencies of Mac playback.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Text("With Still selected, silence fades the logo off. Brightness sets its peak while music plays.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            musicSlider("Gain", value: Binding(
-                get: { model.musicSensitivity }, set: model.setMusicSensitivity), range: 0.5...2)
-            if showsDetails {
-                Text("Gain lifts quieter sounds while leaving headroom for strong hits.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            musicSlider("Flash depth", value: Binding(
-                get: { model.musicBeatEmphasis }, set: model.setMusicBeatEmphasis), range: 0...1)
-            if model.musicStyle == .beat {
-                Picker("Music feel", selection: Binding(
+            Picker("Detection", selection: Binding(
+                get: { model.musicControlMode }, set: model.setMusicControlMode)) {
+                    ForEach(MusicControlMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
+                }
+                .pickerStyle(.segmented)
+            if model.musicControlMode == .manual {
+                Picker("Music type", selection: Binding(
                     get: { model.musicPreset }, set: model.setMusicPreset)) {
-                    ForEach(MusicPreset.allCases) { profile in
+                    ForEach(MusicPreset.allCases.filter { $0 != .automatic }) { profile in
                         Text(profile.rawValue).tag(profile)
                     }
                 }
@@ -2535,18 +2673,20 @@ private struct ReactiveLightControls: View {
                     Text(model.musicPreset.detail)
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                musicSlider("Flash rate", value: Binding(
-                    get: { model.musicFlashRate }, set: model.setMusicFlashRate), range: 1...8)
-                if showsDetails {
-                    Text("Flash rate limits accents per second.")
-                        .font(.caption).foregroundStyle(.secondary)
+                musicSlider("Gain", value: Binding(
+                    get: { model.musicSensitivity }, set: model.setMusicSensitivity), range: 0.5...2)
+                musicSlider("Flash depth", value: Binding(
+                    get: { model.musicBeatEmphasis }, set: model.setMusicBeatEmphasis), range: 0...1)
+                if model.musicStyle == .lead {
+                    musicSlider("Lead sensitivity", value: Binding(
+                        get: { model.leadSensitivity }, set: model.setLeadSensitivity), range: 0.5...2)
                 }
-            }
-            musicSlider("Drop impact", value: Binding(
-                get: { model.musicDropImpact }, set: model.setMusicDropImpact), range: 0...1)
-            if showsDetails {
-                Text("Drop impact boosts sudden bass rises in Beat and Lead.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if model.musicStyle == .beat {
+                    musicSlider("Flash rate", value: Binding(
+                        get: { model.musicFlashRate }, set: model.setMusicFlashRate), range: 1...8)
+                }
+                musicSlider("Drop impact", value: Binding(
+                    get: { model.musicDropImpact }, set: model.setMusicDropImpact), range: 0...1)
             }
         }
     }
@@ -2625,7 +2765,7 @@ private struct MusicSliderView: NSViewRepresentable {
         NSLayoutConstraint.activate([
             owner.label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             owner.label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            owner.label.widthAnchor.constraint(equalToConstant: 92),
+            owner.label.widthAnchor.constraint(equalToConstant: 110),
             owner.slider.leadingAnchor.constraint(equalTo: owner.label.trailingAnchor, constant: 8),
             owner.slider.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             owner.readout.leadingAnchor.constraint(equalTo: owner.slider.trailingAnchor, constant: 8),
@@ -2790,9 +2930,10 @@ private final class MenuPresentation: ObservableObject {
             changes(model.$notificationFlashCount),
             changes(model.$reactToMicrophone), changes(model.$microphoneStatus),
             changes(model.$reactToMusic), changes(model.$musicStatus),
-            changes(model.$musicSensitivity), changes(model.$musicBeatEmphasis),
+            changes(model.$musicSensitivity), changes(model.$leadSensitivity), changes(model.$musicBeatEmphasis),
             changes(model.$musicFlashRate), changes(model.$musicDropImpact),
             changes(model.$musicPreset), changes(model.$musicStyle),
+            changes(model.$musicControlMode),
             changes(model.$outputSuspended), changes(model.$error),
         ])
         .receive(on: RunLoop.main)
@@ -2806,6 +2947,7 @@ private final class MenuPresentation: ObservableObject {
 
 private struct LidMenu: View {
     static let width: CGFloat = 312
+    @AppStorage("InterfaceAppearance") private var appearance = "System"
     @ObservedObject var presentation: MenuPresentation
     let onHeightChange: (CGFloat) -> Void
     let openControls: () -> Void
@@ -2899,8 +3041,9 @@ private struct LidMenu: View {
         .padding(16)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
-        .background(ink)
-        .preferredColorScheme(.dark)
+        .background { AppearanceBackground() }
+        .preferredColorScheme(interfaceColorScheme(appearance))
+        .animation(.easeInOut(duration: 0.35), value: appearance)
         .transaction { $0.disablesAnimations = true }
         .onAppear {
             model.refreshLoginItem()
@@ -2995,6 +3138,7 @@ private final class ControlsWindowSize: ObservableObject {
 
 private struct ControlsWindow: View {
     @Environment(\.openWindow) private var openWindow
+    @AppStorage("InterfaceAppearance") private var appearance = "System"
     @AppStorage("InterfaceScale") private var interfaceScale = InterfaceScale.standard
     @AppStorage("ControlsWindowWidth") private var preferredWindowWidth = Double(MainView.width)
     @AppStorage("ControlsWindowHeight") private var preferredWindowHeight = 620.0
@@ -3022,8 +3166,9 @@ private struct ControlsWindow: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(minWidth: minimumWidth, idealWidth: width, maxWidth: size.availableWidth,
                minHeight: minimumHeight, idealHeight: preferredHeight, maxHeight: size.availableHeight)
-        .background(ink)
-        .preferredColorScheme(.dark)
+        .background { AppearanceBackground() }
+        .preferredColorScheme(interfaceColorScheme(appearance))
+        .animation(.easeInOut(duration: 0.35), value: appearance)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { notification in
             guard let window = notification.object as? NSWindow, window.title == productName else { return }
             updateAvailableHeight(window.screen)

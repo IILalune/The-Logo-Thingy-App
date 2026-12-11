@@ -47,8 +47,37 @@ final class TypingInput {
         stop()
         if allowGlobal, CGPreflightListenEventAccess(), startGlobal() { return }
 
+        startLocalIfNeeded()
+    }
+
+    // Keep the local monitor alive if macOS cannot create a global tap yet.
+    func retryGlobal() -> Bool {
+        if isGlobal { return true }
+        guard CGPreflightListenEventAccess() else {
+            startLocalIfNeeded()
+            return false
+        }
+        if let tap {
+            CGEvent.tapEnable(tap: tap, enable: true)
+            if isGlobal { return true }
+            if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+            CFMachPortInvalidate(tap)
+            self.tap = nil
+            self.source = nil
+        }
+        guard startGlobal() else {
+            startLocalIfNeeded()
+            return false
+        }
+        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        localMonitor = nil
+        return isGlobal
+    }
+
+    private func startLocalIfNeeded() {
+        guard localMonitor == nil else { return }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if !event.isARepeat { self?.recordPress() }
+            self?.recordPress()
             return event
         }
     }
@@ -70,7 +99,7 @@ final class TypingInput {
             eventsOfInterest: mask, callback: { _, type, event, context in
                 guard let context else { return Unmanaged.passUnretained(event) }
                 let monitor = Unmanaged<TypingInput>.fromOpaque(context).takeUnretainedValue()
-                if type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                if type == .keyDown {
                     monitor.recordPress()
                 } else if (type == .tapDisabledByTimeout || type == .tapDisabledByUserInput),
                           let tap = monitor.tap {
