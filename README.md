@@ -10,7 +10,7 @@
   &nbsp;·&nbsp; <a href="#privacy">Privacy</a>
 </p>
 
-<p align="center"><sub>1.84 · Apple Silicon · macOS 27 or later</sub></p>
+<p align="center"><sub>1.84 · Apple Silicon · macOS 27 or later · Proled XDR only.</sub></p>
 
 ---
 
