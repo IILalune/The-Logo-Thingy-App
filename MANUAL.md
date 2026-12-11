@@ -1,0 +1,47 @@
+# The Logo Thingy — Manual
+
+Version 1.84 · Apple Silicon · macOS 27 or later
+
+## Installation
+
+1. Quit any earlier copy if it is running.
+2. Drag **The Logo Thingy** to **Applications**.
+3. Open the copy in Applications and choose whether to allow logo control.
+
+### If macOS blocks the app
+
+This build is ad hoc signed and not notarized by Apple. macOS may say it cannot check the app and offer **Move to Trash**. Choose **Done** if you want to stop and check the source.
+
+Only if you trust the source and have verified the download, open **System Settings → Privacy & Security** after the blocked launch and choose **Open Anyway**, if offered. Follow the system prompts. You do not need to disable Gatekeeper globally.
+
+If macOS says the app is damaged, modified, or will damage your computer, do not override the warning. Stop and obtain a fresh copy from a trusted source or contact the maintainer. See [Apple’s guidance on opening apps safely](https://support.apple.com/en-us/102445).
+
+## Controls
+
+- **Light:** Turn on Logo illumination, choose Auto, Manual, or Battery brightness, and select Still, Breathe, Pulse, or Typing. The logo is controlled as one light.
+- **Typing:** Each press adds to the glow for the selected countdown. Adjust Keys to peak and Fade response to change how the light builds and fades. Cross-app typing requires Input Monitoring.
+- **Music:** Turn on Music and choose Beat or Lead. Auto Detect responds to playback; choose Manual to select a music type and adjust the controls.
+- **Clamshell:** Effects can run with the lid closed while the Mac remains awake on power or with an awake external display. A brief flash on lid closure has been reported.
+- **Appearance and menu bar:** Choose System, Light, or Dark and adjust the interface size. Keep in menu bar lets the app continue when its window is closed; choose Quit to stop it.
+
+## Privacy and permissions
+
+Logo control does not require the following optional permissions. Decline or revoke them in **System Settings → Privacy & Security**.
+
+| Feature | macOS permission | Use |
+| --- | --- | --- |
+| Cross-app Typing | Input Monitoring | Counts presses and timing while active; typed text is not saved. Without access, counts only within the app. |
+| Music | System Audio Recording | Measures Mac playback live while enabled; recordings are not saved. |
+| Microphone | Microphone | Measures live input volume when enabled and another app uses the default microphone; recordings are not saved. |
+| Notification flashes | Accessibility | Inspects visible banner structure and identifiers, not message text. This permission grants broader control than the feature uses. |
+
+Turning a feature off stops its monitoring. Settings are stored locally. Open at login is optional.
+
+## Troubleshooting
+
+- **Logo stays dark:** Check Logo illumination, brightness, and compatible hardware. Try Still with a moderate Manual brightness.
+- **Typing only works inside the app:** Allow The Logo Thingy under Input Monitoring, then reopen it if macOS asks.
+- **Music does not react:** Turn Music on, allow System Audio Recording, and play audio from the Mac.
+- **Logo remains fixed after quitting:** Restart the Mac to reload its native controller state.
+
+Do not delete preferences while recovery is pending. The app attempts to restore native logo settings when it exits.

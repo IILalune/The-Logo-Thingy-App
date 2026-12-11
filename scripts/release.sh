@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    printf 'Usage: %s --local|--distribution VERSION BUILD OUTPUT_DIRECTORY\n' "${0##*/}" >&2
+    printf 'Usage: %s --local|--sandbox-release|--distribution VERSION BUILD OUTPUT_DIRECTORY\n' "${0##*/}" >&2
     printf 'Distribution requires LALUNE_DEVELOPER_ID, LALUNE_TEAM_ID, and LALUNE_NOTARY_PROFILE.\n' >&2
     exit 2
 }
@@ -17,6 +17,7 @@ output=$4
 signing=(--force --sign - --options runtime)
 case "$mode" in
     --local) suffix=' (Local)' ;;
+    --sandbox-release) suffix='' ;;
     --distribution)
         : "${LALUNE_DEVELOPER_ID:?Set this to the Developer ID Application identity in Keychain.}"
         : "${LALUNE_TEAM_ID:?Set this to the same Apple team ID used for prior public releases.}"
@@ -34,7 +35,6 @@ esac
 
 if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
     [[ $mode == --local ]] || { printf 'Sandbox experiment is restricted to local builds.\n' >&2; exit 1; }
-    [[ ${LALUNE_SKIP_DMG:-0} == 1 ]] || { printf 'Sandbox experiments are ZIP-only. Set LALUNE_SKIP_DMG=1.\n' >&2; exit 1; }
     suffix=' (Sandbox Test)'
 fi
 
@@ -89,8 +89,9 @@ swiftc "${swift_flags[@]}" "$root/work/LidLune.swift" "$root/work/LogoPWM.swift"
     "$root/work/MusicInput.swift" \
     -o "$bundle/Contents/MacOS/LidLune"
 
-if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
-    codesign "${signing[@]}" --identifier 'local.lalunedoree.lid.sandboxtest.helper' \
+if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 || $mode == --sandbox-release || $mode == --distribution ]]; then
+    bundle_id="$(plutil -extract CFBundleIdentifier raw "$bundle/Contents/Info.plist")"
+    codesign "${signing[@]}" --identifier "$bundle_id.helper" \
         --entitlements "$root/scripts/HelperSandboxTest.entitlements" "$bundle/Contents/MacOS/LidPowerHelper"
     codesign "${signing[@]}" --entitlements "$root/scripts/SandboxTestBacklight.entitlements" "$bundle"
 else
@@ -113,10 +114,11 @@ mkdir -p "$stage/zip-payload"
 cp -R "$bundle" "$stage/zip-payload/"
 if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
     cp "$root/SANDBOX_TESTING.md" "$stage/zip-payload/Read Me First.md"
-else
+elif [[ $mode != --sandbox-release ]]; then
     cp "$root/INSTALL.txt" "$stage/zip-payload/Read Me First.txt"
     cp "$root/INSTALL.html" "$stage/zip-payload/Read Me First.html"
 fi
+cp "$root/MANUAL.html" "$stage/zip-payload/Manual.html"
 ditto -c -k "$stage/zip-payload" "$stage/release.zip"
 unzip -tq "$stage/release.zip"
 mv -n "$stage/release.zip" "$destination"
@@ -124,7 +126,7 @@ mv -n "$stage/release.zip" "$destination"
 if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then
     mkdir -p "$stage/installer"
     cp -R "$bundle" "$stage/installer/"
-    cp "$root/INSTALL.html" "$stage/installer/Read Me First.html"
+    cp "$root/MANUAL.html" "$stage/installer/Manual.html"
     ln -s /Applications "$stage/installer/Applications"
     mkdir -p "$stage/installer/.background" "$stage/mount"
     swift -module-cache-path "$stage/modules" "$root/scripts/make-dmg-background.swift" "$stage/installer/.background/welcome.png"
@@ -132,7 +134,7 @@ if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then
     # older, already-mounted test image with the same display name.
     hdiutil create -quiet -volname "$name $version" -srcfolder "$stage/installer" -format UDRW "$stage/writable.dmg"
     hdiutil attach -quiet -nobrowse -mountpoint "$stage/mount" "$stage/writable.dmg"
-    if ! osascript "$root/scripts/style-dmg.applescript" "$stage/mount"; then
+    if ! osascript "$root/scripts/style-dmg.applescript" "$stage/mount" "${bundle##*/}"; then
         hdiutil detach -quiet "$stage/mount"
         exit 1
     fi
