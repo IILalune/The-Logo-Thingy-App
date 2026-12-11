@@ -46,7 +46,7 @@ To build the sandboxed app from source, run `./scripts/release.sh --sandbox-rele
 
 ## Support
 
-If you enjoy The Logo Thingy, donations and support are always appreciated. Visit [my GitHub profile](https://github.com/IILalune) for updates and ways to help.
+If you enjoy The Logo Thingy, donations and support are always appreciated. You can [support the project on GitHub Sponsors](https://github.com/sponsors/IILalune).
 
 ## License
 
