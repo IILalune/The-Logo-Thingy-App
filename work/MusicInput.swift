@@ -20,12 +20,16 @@ enum MusicResponse {
 
 struct MusicSilenceTimer {
     private var lastSoundTime: TimeInterval
+    private let duration: TimeInterval
 
-    init(startedAt: TimeInterval) { lastSoundTime = startedAt }
+    init(startedAt: TimeInterval, duration: TimeInterval) {
+        lastSoundTime = startedAt
+        self.duration = duration
+    }
 
     mutating func expired(at time: TimeInterval, hasSound: Bool) -> Bool {
         if hasSound { lastSoundTime = time }
-        return time - lastSoundTime >= 10
+        return time - lastSoundTime >= duration
     }
 }
 

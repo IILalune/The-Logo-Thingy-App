@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports, documentation corrections, accessibility feedback, and feature ideas are welcome. Please follow the [code of conduct](CODE_OF_CONDUCT.md). For a suspected vulnerability, use the [security policy](SECURITY.md) instead of a public issue.
+Bug reports, documentation corrections, accessibility feedback, and feature ideas are welcome. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Report a bug
 

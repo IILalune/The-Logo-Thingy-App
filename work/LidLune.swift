@@ -44,6 +44,23 @@ enum MusicStyle: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+enum MusicSilenceDuration: Int, CaseIterable, Identifiable {
+    case fiveMinutes = 300, fifteenMinutes = 900, thirtyMinutes = 1800
+    case oneHour = 3600, twelveHours = 43200, oneDay = 86400, never = 0
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .fiveMinutes: "5 min"
+        case .fifteenMinutes: "15 min"
+        case .thirtyMinutes: "30 min"
+        case .oneHour: "1 hour"
+        case .twelveHours: "12 hours"
+        case .oneDay: "1 day"
+        case .never: "Never"
+        }
+    }
+}
+
 // Space the slider in CIE lightness steps, using PWM duty as the luminance estimate.
 enum ManualLightness {
     private static let knee = 6.0 / 29
@@ -235,7 +252,13 @@ final class LogoModel: ObservableObject {
     @Published private(set) var musicStatus = MusicStatus.off
     @Published private(set) var musicSensitivity = SavedSetting.number("MusicSensitivity", fallback: 1, range: 0.5...2)
     @Published private(set) var musicDynamics = SavedSetting.number("MusicDynamics", fallback: 0.65, range: 0...1)
-    @Published private(set) var pauseMusicAfterSilence = UserDefaults.standard.bool(forKey: "PauseMusicAfterSilence")
+    @Published private(set) var musicSilenceDuration: MusicSilenceDuration = {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "MusicSilenceDuration") != nil {
+            return MusicSilenceDuration(rawValue: defaults.integer(forKey: "MusicSilenceDuration")) ?? .never
+        }
+        return defaults.bool(forKey: "PauseMusicAfterSilence") ? .fiveMinutes : .never
+    }()
     @Published private(set) var musicStyle =
         MusicStyle(rawValue: UserDefaults.standard.string(forKey: "MusicStyle") ?? "") ?? .lead
 
@@ -1240,11 +1263,11 @@ final class LogoModel: ObservableObject {
         UserDefaults.standard.set(musicDynamics, forKey: "MusicDynamics")
     }
 
-    func setPauseMusicAfterSilence(_ value: Bool) {
-        guard pauseMusicAfterSilence != value else { return }
-        pauseMusicAfterSilence = value
-        UserDefaults.standard.set(value, forKey: "PauseMusicAfterSilence")
-        if !value && musicPausedForSilence {
+    func setMusicSilenceDuration(_ value: MusicSilenceDuration) {
+        guard musicSilenceDuration != value else { return }
+        musicSilenceDuration = value
+        UserDefaults.standard.set(value.rawValue, forKey: "MusicSilenceDuration")
+        if value == .never && musicPausedForSilence {
             retryMusic()
         } else {
             configureMusicSilenceTimer()
@@ -1280,8 +1303,9 @@ final class LogoModel: ObservableObject {
         musicSilenceTimer?.cancel()
         musicSilenceTimer = nil
         musicSilence = nil
-        guard pauseMusicAfterSilence, musicInput != nil else { return }
-        musicSilence = MusicSilenceTimer(startedAt: ProcessInfo.processInfo.systemUptime)
+        guard musicSilenceDuration != .never, musicInput != nil else { return }
+        musicSilence = MusicSilenceTimer(startedAt: ProcessInfo.processInfo.systemUptime,
+                                         duration: TimeInterval(musicSilenceDuration.rawValue))
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
         timer.setEventHandler { [weak self] in
@@ -2588,8 +2612,12 @@ private struct ReactiveLightControls: View {
                 get: { model.musicSensitivity }, set: model.setMusicSensitivity), range: 0.5...2)
             musicSlider("Dynamics", value: Binding(
                 get: { model.musicDynamics }, set: model.setMusicDynamics), range: 0...1)
-            Toggle("Pause after 10 seconds of silence", isOn: Binding(
-                get: { model.pauseMusicAfterSilence }, set: model.setPauseMusicAfterSilence))
+            Picker("Pause after silence", selection: Binding(
+                get: { model.musicSilenceDuration }, set: model.setMusicSilenceDuration)) {
+                    ForEach(MusicSilenceDuration.allCases) { duration in
+                        Text(duration.label).tag(duration)
+                    }
+                }
                 .font(.caption)
                 .help("Stops audio tracking after silence. Select Resume to start listening again.")
         }
@@ -2836,7 +2864,7 @@ private final class MenuPresentation: ObservableObject {
             changes(model.$reactToMicrophone), changes(model.$microphoneStatus),
             changes(model.$reactToMusic), changes(model.$musicStatus),
             changes(model.$musicSensitivity), changes(model.$musicDynamics), changes(model.$musicStyle),
-            changes(model.$pauseMusicAfterSilence),
+            changes(model.$musicSilenceDuration),
             changes(model.$outputSuspended), changes(model.$error),
         ])
         .receive(on: RunLoop.main)

@@ -36,11 +36,11 @@ macOS may say it cannot check the app for malicious software. If you trust the s
 
 Logo control does not require access to keyboard input, audio, or Accessibility. These are optional for Typing, Music, Microphone, and notification effects. Accessibility grants broader control than notification detection uses. You can decline or revoke any permission in **System Settings → Privacy & Security**.
 
-Typing counts presses without saving typed text. Audio is measured live without saving recordings. Settings stay on the Mac. See the [manual](MANUAL.md) for details and the [security review](SECURITY_REVIEW.md) for the scope and limitations of the review.
+Typing counts presses without saving typed text. Audio is measured live without saving recordings. Settings stay on the Mac. See the [manual](MANUAL.md) for details.
 
 ## Help and development
 
-Read the [manual](MANUAL.md) for controls, permissions, and troubleshooting. Report a bug using the [issue form](.github/ISSUE_TEMPLATE/bug_report.yml); please don’t post private logs or security details. See the [security policy](SECURITY.md) to report a vulnerability privately.
+Read the [manual](MANUAL.md) for controls, permissions, and troubleshooting. Report a bug using the [issue form](.github/ISSUE_TEMPLATE/bug_report.yml); please don’t post private logs or security details.
 
 To build the sandboxed app from source, run `LALUNE_ARTIFACT_LABEL=v.02 ./scripts/release.sh --sandbox-release 0.02 2 /path/to/output`. The resulting app is ad hoc signed and not notarized.
 

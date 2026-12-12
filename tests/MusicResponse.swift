@@ -26,13 +26,13 @@ struct MusicResponseCheck {
         precondition(MusicResponse.rhythm(kick: 0.7, snare: 0, bassAttack: 0) == 0.7)
         precondition(MusicResponse.rhythm(kick: 0, snare: 0.8, bassAttack: 0) > 0.6)
         precondition(MusicResponse.rhythm(kick: 0, snare: 0, bassAttack: 0.8) > 0.6)
-        var timeout = MusicSilenceTimer(startedAt: 100)
-        precondition(!timeout.expired(at: 109.9, hasSound: false))
-        precondition(!timeout.expired(at: 110, hasSound: true))
-        precondition(!timeout.expired(at: 119.9, hasSound: false))
-        precondition(timeout.expired(at: 120, hasSound: false))
-        var noPlayback = MusicSilenceTimer(startedAt: 0)
-        precondition(noPlayback.expired(at: 10, hasSound: false))
+        for duration in [300.0, 900, 1800, 3600, 43200, 86400] {
+            var timeout = MusicSilenceTimer(startedAt: 100, duration: duration)
+            precondition(!timeout.expired(at: 100 + duration - 0.1, hasSound: false))
+            precondition(!timeout.expired(at: 100 + duration, hasSound: true))
+            precondition(!timeout.expired(at: 100 + 2 * duration - 0.1, hasSound: false))
+            precondition(timeout.expired(at: 100 + 2 * duration, hasSound: false))
+        }
         print("Music response checks passed")
     }
 }

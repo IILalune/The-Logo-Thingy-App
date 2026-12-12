@@ -35,11 +35,6 @@ case "$mode" in
     *) usage ;;
 esac
 
-if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
-    [[ $mode == --local ]] || { printf 'Sandbox experiment is restricted to local builds.\n' >&2; exit 1; }
-    suffix=' (Sandbox Test)'
-fi
-
 root="$(cd "$(dirname "$0")/.." && pwd)"
 info_plist="$root/scripts/Info.plist"
 name="$(plutil -extract CFBundleDisplayName raw "$info_plist")"
@@ -52,18 +47,9 @@ dmg_destination="$output/$name $artifact_label$suffix.dmg"
 
 stage="$(mktemp -d "${TMPDIR:-/tmp}/lalune-release.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
-if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
-    bundle="$stage/$name Sandbox Test.app"
-else
-    bundle="$stage/$name.app"
-fi
+bundle="$stage/$name.app"
 mkdir -p "$bundle/Contents/MacOS"
 cp "$info_plist" "$bundle/Contents/Info.plist"
-if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
-    plutil -replace CFBundleIdentifier -string 'local.lalunedoree.lid.sandboxtest' "$bundle/Contents/Info.plist"
-    plutil -replace CFBundleName -string "$name Sandbox Test" "$bundle/Contents/Info.plist"
-    plutil -replace CFBundleDisplayName -string "$name Sandbox Test" "$bundle/Contents/Info.plist"
-fi
 iconset="$stage/AppIcon.iconset"
 mkdir -p "$iconset" "$bundle/Contents/Resources"
 swift -module-cache-path "$stage/modules" "$root/scripts/make-icon.swift" "$stage/icon.png"
@@ -91,11 +77,11 @@ swiftc "${swift_flags[@]}" "$root/work/LidLune.swift" "$root/work/LogoPWM.swift"
     "$root/work/MusicInput.swift" \
     -o "$bundle/Contents/MacOS/LidLune"
 
-if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 || $mode == --sandbox-release || $mode == --distribution ]]; then
+if [[ $mode == --sandbox-release || $mode == --distribution ]]; then
     bundle_id="$(plutil -extract CFBundleIdentifier raw "$bundle/Contents/Info.plist")"
     codesign "${signing[@]}" --identifier "$bundle_id.helper" \
-        --entitlements "$root/scripts/HelperSandboxTest.entitlements" "$bundle/Contents/MacOS/LidPowerHelper"
-    codesign "${signing[@]}" --entitlements "$root/scripts/SandboxTestBacklight.entitlements" "$bundle"
+        --entitlements "$root/scripts/HelperSandbox.entitlements" "$bundle/Contents/MacOS/LidPowerHelper"
+    codesign "${signing[@]}" --entitlements "$root/scripts/AppSandbox.entitlements" "$bundle"
 else
     codesign "${signing[@]}" "$bundle/Contents/MacOS/LidPowerHelper"
     codesign "${signing[@]}" --entitlements "$root/scripts/App.entitlements" "$bundle"
@@ -114,9 +100,7 @@ fi
 
 mkdir -p "$stage/zip-payload"
 cp -R "$bundle" "$stage/zip-payload/"
-if [[ ${LALUNE_SANDBOX_TEST:-0} == 1 ]]; then
-    cp "$root/SANDBOX_TESTING.md" "$stage/zip-payload/Read Me First.md"
-elif [[ $mode != --sandbox-release ]]; then
+if [[ $mode != --sandbox-release ]]; then
     cp "$root/INSTALL.txt" "$stage/zip-payload/Read Me First.txt"
     cp "$root/INSTALL.html" "$stage/zip-payload/Read Me First.html"
 fi
