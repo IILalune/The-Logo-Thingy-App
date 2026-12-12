@@ -44,75 +44,6 @@ enum MusicStyle: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
-enum MusicControlMode: String, CaseIterable, Identifiable {
-    case automatic = "Auto Detect"
-    case manual = "Manual"
-    var id: Self { self }
-}
-
-enum MusicPreset: String, CaseIterable, Identifiable {
-    case automatic = "Auto Detect"
-    case rap = "Rap"
-    case trap = "Trap"
-    case bass = "Bass"
-    case jazz = "Jazz"
-    case edm = "High energy EDM"
-    case pop = "Pop"
-    case rock = "Rock"
-    case house = "House"
-    case lofi = "Lo-fi"
-    case classical = "Classical"
-    case rnb = "R&B"
-    case funk = "Funk"
-    case acoustic = "Acoustic"
-    case ambient = "Ambient"
-    case drumAndBass = "Drum & Bass"
-    case custom = "Custom"
-    var id: Self { self }
-    var settings: (rate: Double, depth: Double, drop: Double, kick: Double, snare: Double, decay: Double)? {
-        switch self {
-        case .automatic: (5.0, 0.82, 0.60, 1.0, 1.0, 0.15)
-        case .rap: (2.4, 0.90, 0.55, 1.0, 0.95, 0.15)
-        case .trap: (2.8, 0.95, 0.85, 1.0, 0.75, 0.18)
-        case .bass: (3.2, 1.0, 1.0, 1.0, 0.55, 0.16)
-        case .jazz: (3.0, 0.82, 0.70, 0.80, 1.0, 0.20)
-        case .edm: (4.2, 1.0, 1.0, 1.0, 0.85, 0.10)
-        case .pop: (2.8, 0.78, 0.50, 0.90, 0.90, 0.16)
-        case .rock: (3.4, 0.90, 0.55, 0.85, 1.0, 0.14)
-        case .house: (3.0, 0.85, 0.70, 1.0, 0.65, 0.16)
-        case .lofi: (2.0, 0.58, 0.25, 0.85, 0.70, 0.23)
-        case .classical: (1.8, 0.52, 0.35, 0.65, 0.80, 0.25)
-        case .rnb: (2.4, 0.72, 0.45, 1.0, 0.80, 0.19)
-        case .funk: (3.6, 0.82, 0.40, 0.90, 1.0, 0.13)
-        case .acoustic: (2.1, 0.58, 0.25, 0.75, 0.85, 0.21)
-        case .ambient: (1.4, 0.42, 0.30, 0.80, 0.65, 0.28)
-        case .drumAndBass: (4.8, 0.95, 0.80, 1.0, 0.95, 0.11)
-        case .custom: nil
-        }
-    }
-    var detail: String {
-        switch self {
-        case .automatic: "Follows detected kick and snare accents."
-        case .rap: "Keeps the groove on kick and snare."
-        case .trap: "Follows deep kicks and strong drops; skips many quick hats."
-        case .bass: "Favors low hits and gives drops extra punch."
-        case .jazz: "Follows softer snare accents and dynamic rises."
-        case .edm: "Responds quickly to driving beats and big drops."
-        case .pop: "Balances the beat with a softer glow."
-        case .rock: "Follows energetic drums and snare accents."
-        case .house: "Emphasizes steady kicks and flowing grooves."
-        case .lofi: "Gentle, unhurried accents for laid-back tracks."
-        case .classical: "Soft, restrained accents for dynamic passages."
-        case .rnb: "Smooth low-end grooves and softer accents."
-        case .funk: "Follows lively kick and snare rhythms."
-        case .acoustic: "Gentle accents for organic instruments."
-        case .ambient: "A calm glow with restrained accents."
-        case .drumAndBass: "Quick accents for fast drums and bass."
-        case .custom: "Use the sliders below to shape your own response."
-        }
-    }
-}
-
 // Space the slider in CIE lightness steps, using PWM duty as the luminance estimate.
 enum ManualLightness {
     private static let knee = 6.0 / 29
@@ -220,7 +151,7 @@ enum MicrophoneStatus: Equatable {
 }
 
 enum MusicStatus: Equatable {
-    case off, connecting, listening, unavailable
+    case off, connecting, listening, paused, unavailable
 }
 
 private enum SavedSetting {
@@ -302,21 +233,11 @@ final class LogoModel: ObservableObject {
     @Published private(set) var microphoneStatus = MicrophoneStatus.paused
     @Published private(set) var reactToMusic = UserDefaults.standard.bool(forKey: "ReactToMusic")
     @Published private(set) var musicStatus = MusicStatus.off
-    @Published private(set) var musicSensitivity =
-        UserDefaults.standard.object(forKey: "MusicSensitivity") as? Double ?? 1.0
-    @Published private(set) var leadSensitivity = SavedSetting.number("MusicLeadSensitivity", fallback: 1, range: 0.5...2)
-    @Published private(set) var musicBeatEmphasis =
-        UserDefaults.standard.object(forKey: "MusicFlashDepth") as? Double ?? 0.85
-    @Published private(set) var musicFlashRate =
-        UserDefaults.standard.object(forKey: "MusicFlashRate") as? Double ?? 2.0
-    @Published private(set) var musicDropImpact =
-        UserDefaults.standard.object(forKey: "MusicDropImpact") as? Double ?? 0.75
-    @Published private(set) var musicPreset =
-        MusicPreset(rawValue: UserDefaults.standard.string(forKey: "MusicPreset") ?? "") ?? .custom
+    @Published private(set) var musicSensitivity = SavedSetting.number("MusicSensitivity", fallback: 1, range: 0.5...2)
+    @Published private(set) var musicDynamics = SavedSetting.number("MusicDynamics", fallback: 0.65, range: 0...1)
     @Published private(set) var musicStyle =
-        MusicStyle(rawValue: UserDefaults.standard.string(forKey: "MusicStyle") ?? "") ?? .beat
-    @Published private(set) var musicControlMode =
-        MusicControlMode(rawValue: UserDefaults.standard.string(forKey: "MusicControlMode") ?? "") ?? .automatic
+        MusicStyle(rawValue: UserDefaults.standard.string(forKey: "MusicStyle") ?? "") ?? .lead
+
 
     private lazy var lidPower = LidPowerSession { [weak self] status in
         guard let self, self.clamshellPower != status else { return }
@@ -409,11 +330,13 @@ final class LogoModel: ObservableObject {
     private var musicMixRamp: BrightnessRamp?
     private var musicPeakReference = 0.42
     private var lastAudibleMusicAt = -Double.infinity
+    private var musicSilenceTimer: DispatchSourceTimer?
+    private var musicSilence: MusicSilenceTimer?
+    private var musicPausedForSilence = false
     private var lastMusicFrame = -Double.infinity
     private var previousBeat = 0.0
     private var previousDrop = 0.0
-    private var previousMusicEnergy = 0.0
-    private var midrangeRhythm = MidrangeRhythmDetector()
+    private var bassRhythm = BassRhythmDetector()
     private var beatAccent = 0.0
     private var dropAccent = 0.0
     private var lastBeatAccent = -Double.infinity
@@ -1292,6 +1215,7 @@ final class LogoModel: ObservableObject {
     func setReactToMusic(_ value: Bool) {
         guard reactToMusic != value else { return }
         reactToMusic = value
+        musicPausedForSilence = false
         UserDefaults.standard.set(value, forKey: "ReactToMusic")
         if value {
             musicStatus = .connecting
@@ -1304,50 +1228,15 @@ final class LogoModel: ObservableObject {
     }
 
     func setMusicSensitivity(_ value: Double) {
+        guard value.isFinite else { return }
         musicSensitivity = min(2, max(0.5, value))
         UserDefaults.standard.set(musicSensitivity, forKey: "MusicSensitivity")
     }
 
-    func setLeadSensitivity(_ value: Double) {
+    func setMusicDynamics(_ value: Double) {
         guard value.isFinite else { return }
-        leadSensitivity = min(2, max(0.5, value))
-        UserDefaults.standard.set(leadSensitivity, forKey: "MusicLeadSensitivity")
-    }
-
-    func setMusicBeatEmphasis(_ value: Double) {
-        musicBeatEmphasis = min(1, max(0, value))
-        musicPreset = .custom
-        saveMusicProfile()
-    }
-
-    func setMusicFlashRate(_ value: Double) {
-        musicFlashRate = min(8, max(1, value))
-        musicPreset = .custom
-        saveMusicProfile()
-    }
-
-    func setMusicDropImpact(_ value: Double) {
-        musicDropImpact = min(1, max(0, value))
-        musicPreset = .custom
-        saveMusicProfile()
-    }
-
-    func setMusicPreset(_ value: MusicPreset) {
-        musicPreset = value
-        if let settings = value.settings {
-            musicFlashRate = settings.rate
-            musicBeatEmphasis = settings.depth
-            musicDropImpact = settings.drop
-        }
-        saveMusicProfile()
-    }
-
-    private func saveMusicProfile() {
-        let defaults = UserDefaults.standard
-        defaults.set(musicPreset.rawValue, forKey: "MusicPreset")
-        defaults.set(musicFlashRate, forKey: "MusicFlashRate")
-        defaults.set(musicBeatEmphasis, forKey: "MusicFlashDepth")
-        defaults.set(musicDropImpact, forKey: "MusicDropImpact")
+        musicDynamics = min(1, max(0, value))
+        UserDefaults.standard.set(musicDynamics, forKey: "MusicDynamics")
     }
 
     func setMusicStyle(_ value: MusicStyle) {
@@ -1357,14 +1246,7 @@ final class LogoModel: ObservableObject {
         dropAccent = 0
         previousBeat = 0
         previousDrop = 0
-        previousMusicEnergy = 0
-        midrangeRhythm = MidrangeRhythmDetector()
-    }
-
-    func setMusicControlMode(_ value: MusicControlMode) {
-        musicControlMode = value
-        midrangeRhythm = MidrangeRhythmDetector()
-        UserDefaults.standard.set(value.rawValue, forKey: "MusicControlMode")
+        bassRhythm = BassRhythmDetector()
     }
 
     private func refreshMusic() {
@@ -1372,21 +1254,39 @@ final class LogoModel: ObservableObject {
             stopMusic()
             return
         }
-        guard musicInput == nil, musicStatus != .unavailable else { return }
+        guard musicInput == nil, musicStatus != .unavailable, !musicPausedForSilence else { return }
         guard let input = MusicInput() else {
             musicStatus = .unavailable
             return
         }
         musicInput = input
         musicStatus = .listening
+        musicSilence = MusicSilenceTimer(startedAt: ProcessInfo.processInfo.systemUptime)
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
+        timer.setEventHandler { [weak self] in
+            guard let self, let input = self.musicInput else { return }
+            let hasSound = input.frame.energy >= 0.005
+            if self.musicSilence?.expired(at: ProcessInfo.processInfo.systemUptime, hasSound: hasSound) == true {
+                self.musicPausedForSilence = true
+                self.stopMusic(transitionToBase: true)
+                self.updateNow()
+            }
+        }
+        musicSilenceTimer = timer
+        timer.resume()
     }
 
     func retryMusic() {
+        musicPausedForSilence = false
         stopMusic()
         refreshMusic()
     }
 
     private func stopMusic(transitionToBase: Bool = false) {
+        musicSilenceTimer?.cancel()
+        musicSilenceTimer = nil
+        musicSilence = nil
         musicInput?.stop()
         musicInput = nil
         if !transitionToBase {
@@ -1399,11 +1299,10 @@ final class LogoModel: ObservableObject {
         dropAccent = 0
         previousBeat = 0
         previousDrop = 0
-        previousMusicEnergy = 0
-        midrangeRhythm = MidrangeRhythmDetector()
+        bassRhythm = BassRhythmDetector()
         lastMusicFrame = -.infinity
         lastBeatAccent = -.infinity
-        musicStatus = .off
+        musicStatus = musicPausedForSilence && reactToMusic ? .paused : .off
     }
 
     private func refreshMicrophone() {
@@ -1495,27 +1394,21 @@ final class LogoModel: ObservableObject {
         let smoothed = microphoneRamp?.advance(toward: incoming, at: time, rate: rate) ?? 0
         if smoothed == 0 && incoming == 0 { microphoneRamp = nil }
         let music = musicInput?.frame ?? .silent
-        let auto = musicControlMode == .automatic
-        let settings = (auto ? MusicPreset.automatic : musicPreset).settings
-        let sensitivity = auto ? 1.0 : musicSensitivity
-        let emphasis = auto ? 0.82 : musicBeatEmphasis
-        let dropImpact = auto ? 0.60 : musicDropImpact
-        let flashRate = auto ? 5.0 : musicFlashRate
+        let sensitivity = musicSensitivity * 1.08
+        let emphasis = 0.65 + 0.55 * musicDynamics
+        let dropImpact = 0.40 + 0.40 * musicDynamics
+        let flashRate = 5.0
         let drop = music.drop
         let elapsed = lastMusicFrame.isFinite ? max(0, time - lastMusicFrame) : 0
         lastMusicFrame = time
-        let midrangeBeat = auto && musicStyle == .beat
-            ? midrangeRhythm.update(level: music.lead, elapsed: elapsed) : 0
-        let beat = max(music.kick * (settings?.kick ?? 1),
-                       music.snare * (settings?.snare ?? 1), midrangeBeat * 0.85)
-        beatAccent *= exp(-elapsed / (settings?.decay ?? 0.11))
+        let bassAttack = musicStyle == .beat
+            ? bassRhythm.update(level: music.bass, elapsed: elapsed) : 0
+        let beat = MusicResponse.rhythm(kick: music.kick, snare: music.snare, bassAttack: bassAttack)
+        beatAccent *= exp(-elapsed / 0.15)
         dropAccent *= exp(-elapsed / 0.20)
         let strongDrop = drop > previousDrop + 0.04 && drop > 0.12
-        let jazzRise = !auto && musicPreset == .jazz && music.energy - previousMusicEnergy > 0.10 && beat > 0.08
-        if (strongDrop || jazzRise) && time - lastDropAccent >= 0.24 {
-            let accent = jazzRise ? max(drop, min(1, (music.energy - previousMusicEnergy) * 2.5)) : drop
-            dropAccent = max(dropAccent, accent)
-            if jazzRise { beatAccent = max(beatAccent, accent * 0.75) }
+        if strongDrop && time - lastDropAccent >= 0.24 {
+            dropAccent = max(dropAccent, drop)
             lastDropAccent = time
         }
         if (beat > previousBeat + 0.025 && beat > 0.06 &&
@@ -1526,7 +1419,6 @@ final class LogoModel: ObservableObject {
         }
         previousBeat = beat
         previousDrop = drop
-        previousMusicEnergy = music.energy
         let musicTarget: Double
         let silent = music.energy < 0.005 && music.kick < 0.005 &&
             music.snare < 0.005 && music.lead < 0.005 && music.drop < 0.005
@@ -1538,11 +1430,10 @@ final class LogoModel: ObservableObject {
         switch musicStyle {
         case .beat:
             musicTarget = silent ? 0 : min(1, sensitivity *
-                (0.35 * music.energy + emphasis * 0.95 * beatAccent))
+                ((0.30 - 0.15 * musicDynamics) * music.bass + emphasis * 0.95 * beatAccent))
         case .lead:
-            let leadGain = auto ? 1.0 : leadSensitivity
             musicTarget = silent ? 0 : min(1, sensitivity *
-                (0.16 * music.energy + emphasis * 0.78 * min(1, music.lead * leadGain) +
+                (0.16 * music.energy + emphasis * 0.78 * music.lead +
                  dropImpact * 0.95 * dropAccent))
         }
         if musicTarget > 0, musicRamp == nil { musicRamp = BrightnessRamp(level: 0, at: time) }
@@ -1991,7 +1882,7 @@ private struct AppearanceBackground: View {
     }
 
     var body: some View {
-        color.animation(reduceMotion ? nil : .easeInOut(duration: 1.1), value: scheme)
+        color.animation(reduceMotion ? nil : .easeInOut(duration: 1.8), value: scheme)
     }
 }
 private func interfaceColorScheme(_ appearance: String) -> ColorScheme? {
@@ -2001,7 +1892,15 @@ private func interfaceColorScheme(_ appearance: String) -> ColorScheme? {
     default: nil
     }
 }
+private func appKitAppearance(_ appearance: String) -> NSAppearance? {
+    switch appearance {
+    case "Light": NSAppearance(named: .aqua)
+    case "Dark": NSAppearance(named: .darkAqua)
+    default: nil
+    }
+}
 private let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+private let displayAppVersion = appVersion.map { $0 == "0.02" ? ".02" : $0 }
 private let productName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "The Logo Thingy"
 private let productByline = "A LaLune Dorée product"
 
@@ -2189,6 +2088,9 @@ private struct AppearancePicker: View, Equatable {
             .pickerStyle(.segmented)
             .frame(width: 190)
         }
+        .onChange(of: appearance) { _, value in
+            NSApp.appearance = appKitAppearance(value)
+        }
     }
 }
 
@@ -2230,7 +2132,7 @@ struct MainView: View {
                     Text(productName).font(.system(size: 26, weight: .medium, design: .serif))
                     HStack(spacing: 8) {
                         Text(productByline).foregroundStyle(gold.opacity(0.75))
-                        if let appVersion {
+                        if let appVersion = displayAppVersion {
                             Text("v\(appVersion)")
                                 .foregroundStyle(.secondary)
                                 .accessibilityLabel("Version \(appVersion)")
@@ -2599,7 +2501,7 @@ private struct ReactiveLightControls: View {
             VStack(alignment: .leading, spacing: 11) {
                 Toggle("Music", isOn: Binding(
                     get: { model.reactToMusic }, set: model.setReactToMusic))
-                    .help("Listens to Mac playback only while this switch is on. No audio is saved.")
+                    .help("Stops listening after 10 seconds of silence. No audio is saved.")
                 if model.reactToMusic {
                     musicDetails
                 }
@@ -2646,6 +2548,13 @@ private struct ReactiveLightControls: View {
                 Button("Retry", action: model.retryMusic).font(.caption)
             }
         } else {
+            if model.musicStatus == .paused {
+                HStack {
+                    Text("Listening paused after silence.").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Resume", action: model.retryMusic).font(.caption)
+                }
+            }
             if showsDetails && model.musicStatus == .connecting {
                 Text("Connecting to Mac playback…")
                     .font(.caption).foregroundStyle(.secondary)
@@ -2655,39 +2564,10 @@ private struct ReactiveLightControls: View {
                     ForEach(MusicStyle.allCases) { style in Text(style.rawValue).tag(style) }
                 }
                 .pickerStyle(.segmented)
-            Picker("Detection", selection: Binding(
-                get: { model.musicControlMode }, set: model.setMusicControlMode)) {
-                    ForEach(MusicControlMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
-                }
-                .pickerStyle(.segmented)
-            if model.musicControlMode == .manual {
-                Picker("Music type", selection: Binding(
-                    get: { model.musicPreset }, set: model.setMusicPreset)) {
-                    ForEach(MusicPreset.allCases.filter { $0 != .automatic }) { profile in
-                        Text(profile.rawValue).tag(profile)
-                    }
-                }
-                .pickerStyle(.menu)
-                .font(.caption)
-                if showsDetails {
-                    Text(model.musicPreset.detail)
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                musicSlider("Gain", value: Binding(
-                    get: { model.musicSensitivity }, set: model.setMusicSensitivity), range: 0.5...2)
-                musicSlider("Flash depth", value: Binding(
-                    get: { model.musicBeatEmphasis }, set: model.setMusicBeatEmphasis), range: 0...1)
-                if model.musicStyle == .lead {
-                    musicSlider("Lead sensitivity", value: Binding(
-                        get: { model.leadSensitivity }, set: model.setLeadSensitivity), range: 0.5...2)
-                }
-                if model.musicStyle == .beat {
-                    musicSlider("Flash rate", value: Binding(
-                        get: { model.musicFlashRate }, set: model.setMusicFlashRate), range: 1...8)
-                }
-                musicSlider("Drop impact", value: Binding(
-                    get: { model.musicDropImpact }, set: model.setMusicDropImpact), range: 0...1)
-            }
+            musicSlider("Sensitivity", value: Binding(
+                get: { model.musicSensitivity }, set: model.setMusicSensitivity), range: 0.5...2)
+            musicSlider("Dynamics", value: Binding(
+                get: { model.musicDynamics }, set: model.setMusicDynamics), range: 0...1)
         }
     }
 
@@ -2695,6 +2575,7 @@ private struct ReactiveLightControls: View {
         MusicSliderView(title: title, value: value, range: range)
             .frame(height: 22)
     }
+
 }
 
 private struct MusicSliderView: NSViewRepresentable {
@@ -2930,10 +2811,7 @@ private final class MenuPresentation: ObservableObject {
             changes(model.$notificationFlashCount),
             changes(model.$reactToMicrophone), changes(model.$microphoneStatus),
             changes(model.$reactToMusic), changes(model.$musicStatus),
-            changes(model.$musicSensitivity), changes(model.$leadSensitivity), changes(model.$musicBeatEmphasis),
-            changes(model.$musicFlashRate), changes(model.$musicDropImpact),
-            changes(model.$musicPreset), changes(model.$musicStyle),
-            changes(model.$musicControlMode),
+            changes(model.$musicSensitivity), changes(model.$musicDynamics), changes(model.$musicStyle),
             changes(model.$outputSuspended), changes(model.$error),
         ])
         .receive(on: RunLoop.main)
@@ -2964,7 +2842,7 @@ private struct LidMenu: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(productName).font(.system(size: 21, weight: .medium, design: .serif))
                     Text(productByline).font(.caption).foregroundStyle(.secondary)
-                    if let appVersion {
+                    if let appVersion = displayAppVersion {
                         Text("v\(appVersion)")
                             .font(.system(.caption2, design: .monospaced))
                             .foregroundStyle(.secondary)
@@ -3043,8 +2921,6 @@ private struct LidMenu: View {
         .fixedSize(horizontal: false, vertical: true)
         .background { AppearanceBackground() }
         .preferredColorScheme(interfaceColorScheme(appearance))
-        .animation(.easeInOut(duration: 0.35), value: appearance)
-        .transaction { $0.disablesAnimations = true }
         .onAppear {
             model.refreshLoginItem()
             model.refreshReactiveInputs()
@@ -3085,7 +2961,6 @@ private final class LidApplicationDelegate: NSObject, NSApplicationDelegate {
         guard statusItem == nil else { return }
         let panel = NSPopover()
         panel.behavior = .transient
-        panel.appearance = NSAppearance(named: .darkAqua)
         let menu = LidMenu(presentation: MenuPresentation(model: model), onHeightChange: { [weak panel] height in
             // AppKit should resize only when a section appears or disappears.
             // Slider values keep the same layout and leave the anchor alone.
@@ -3168,7 +3043,6 @@ private struct ControlsWindow: View {
                minHeight: minimumHeight, idealHeight: preferredHeight, maxHeight: size.availableHeight)
         .background { AppearanceBackground() }
         .preferredColorScheme(interfaceColorScheme(appearance))
-        .animation(.easeInOut(duration: 0.35), value: appearance)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { notification in
             guard let window = notification.object as? NSWindow, window.title == productName else { return }
             updateAvailableHeight(window.screen)
@@ -3256,6 +3130,7 @@ struct LidLuneApp: App {
             print("Direct logo interface: \(LogoPWM() != nil ? "available" : "unavailable")")
             exit(hardware?.mode == nil ? 1 : 0)
         }
+        NSApplication.shared.appearance = appKitAppearance(UserDefaults.standard.string(forKey: "InterfaceAppearance") ?? "System")
     }
 
     var body: some Scene {

@@ -7,12 +7,12 @@
 <h1 align="center">The Logo Thingy</h1>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%201.84.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02.dmg"><strong>Download for macOS</strong></a>
   &nbsp;·&nbsp; <a href="MANUAL.md">Manual</a>
   &nbsp;·&nbsp; <a href="#privacy">Privacy</a>
 </p>
 
-<p align="center"><sub>1.84 · Apple Silicon · macOS 27 or later · Proled XDR only.</sub></p>
+<p align="center"><sub>v.02 · Apple Silicon · macOS 27 or later · Proled XDR only.</sub></p>
 
 ---
 
@@ -42,7 +42,7 @@ Typing counts presses without saving typed text. Audio is measured live without 
 
 Read the [manual](MANUAL.md) for controls, permissions, and troubleshooting. Report a bug using the [issue form](.github/ISSUE_TEMPLATE/bug_report.yml); please don’t post private logs or security details. See the [security policy](SECURITY.md) to report a vulnerability privately.
 
-To build the sandboxed app from source, run `./scripts/release.sh --sandbox-release 1.84 184 /path/to/output`. The resulting app is ad hoc signed and not notarized.
+To build the sandboxed app from source, run `LALUNE_ARTIFACT_LABEL=v.02 ./scripts/release.sh --sandbox-release 0.02 2 /path/to/output`. The resulting app is ad hoc signed and not notarized.
 
 ## Support
 

@@ -13,6 +13,8 @@ version=$2
 build=$3
 output=$4
 [[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ && $build =~ ^[0-9]+$ ]] || usage
+artifact_label=${LALUNE_ARTIFACT_LABEL:-$version}
+[[ $artifact_label =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || usage
 
 signing=(--force --sign - --options runtime)
 case "$mode" in
@@ -43,9 +45,9 @@ info_plist="$root/scripts/Info.plist"
 name="$(plutil -extract CFBundleDisplayName raw "$info_plist")"
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
-destination="$output/$name $version$suffix.zip"
+destination="$output/$name $artifact_label$suffix.zip"
 [[ ! -e $destination ]] || { printf 'Archive already exists: %s\n' "$destination" >&2; exit 1; }
-dmg_destination="$output/$name $version$suffix.dmg"
+dmg_destination="$output/$name $artifact_label$suffix.dmg"
 [[ ! -e $dmg_destination ]] || { printf 'Disk image already exists: %s\n' "$dmg_destination" >&2; exit 1; }
 
 stage="$(mktemp -d "${TMPDIR:-/tmp}/lalune-release.XXXXXX")"

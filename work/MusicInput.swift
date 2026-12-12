@@ -12,10 +12,25 @@ enum MusicResponse {
     static func reference(previous: Double, target: Double, elapsed: TimeInterval) -> Double {
         max(target, 0.28, previous * exp(-max(0, elapsed) / 12.0))
     }
+
+    static func rhythm(kick: Double, snare: Double, bassAttack: Double) -> Double {
+        max(kick, snare * 0.85, bassAttack * 0.8)
+    }
 }
 
-// Detect short midrange rises relative to recent activity, without retaining audio.
-struct MidrangeRhythmDetector {
+struct MusicSilenceTimer {
+    private var lastSoundTime: TimeInterval
+
+    init(startedAt: TimeInterval) { lastSoundTime = startedAt }
+
+    mutating func expired(at time: TimeInterval, hasSound: Bool) -> Bool {
+        if hasSound { lastSoundTime = time }
+        return time - lastSoundTime >= 10
+    }
+}
+
+// Detect short bass rises relative to recent activity, without retaining audio.
+struct BassRhythmDetector {
     private var previous = 0.0
     private var background = 0.0
     private var envelope = 0.0
@@ -44,6 +59,7 @@ struct MusicFrame {
     let snare: Double
     let lead: Double
     let drop: Double
+    var bass: Double = 0
 
     static let silent = MusicFrame(energy: 0, kick: 0, snare: 0, lead: 0, drop: 0)
 }
@@ -128,6 +144,7 @@ final class MusicInput {
 
     private final class Meter: @unchecked Sendable {
         private let latest = Atomic<UInt64>(0)
+        private let latestBass = Atomic<UInt64>(0)
         private var bass = Float(0)
         private var mid = Float(0)
         private var presence = Float(0)
@@ -151,7 +168,7 @@ final class MusicInput {
         func configure(sampleRate: Double) {
             self.sampleRate = sampleRate
             bassAlpha = Float(1 - exp(-2 * Double.pi * 150 / sampleRate))
-            midAlpha = Float(1 - exp(-2 * Double.pi * 5_000 / sampleRate))
+            midAlpha = Float(1 - exp(-2 * Double.pi * 3_000 / sampleRate))
             presenceAlpha = Float(1 - exp(-2 * Double.pi * 1_600 / sampleRate))
         }
 
@@ -218,6 +235,7 @@ final class MusicInput {
             snareEnvelope = max(snareAttack, snareEnvelope * Float(exp(-elapsed / 0.11)))
             dropEnvelope = max(dropAttack, dropEnvelope * Float(exp(-elapsed / 0.18)))
             let milliseconds = UInt16(truncatingIfNeeded: DispatchTime.now().uptimeNanoseconds / 1_000_000)
+            latestBass.store(UInt64(milliseconds) << 9 | UInt64(Self.quantize(kick)), ordering: .relaxed)
             let sample = UInt64(milliseconds) << 45
                 | UInt64(Self.quantize(energy)) << 36
                 | UInt64(Self.quantize(kickEnvelope)) << 27
@@ -231,12 +249,15 @@ final class MusicInput {
             let sample = latest.load(ordering: .relaxed)
             let now = UInt16(truncatingIfNeeded: DispatchTime.now().uptimeNanoseconds / 1_000_000)
             guard now &- UInt16(truncatingIfNeeded: sample >> 45) < 300 else { return .silent }
+            let bassSample = latestBass.load(ordering: .relaxed)
+            let bassFresh = now &- UInt16(truncatingIfNeeded: bassSample >> 9) < 300
             return MusicFrame(
                 energy: Double((sample >> 36) & 0x1ff) / 511,
                 kick: Double((sample >> 27) & 0x1ff) / 511,
                 snare: Double((sample >> 18) & 0x1ff) / 511,
                 lead: Double((sample >> 9) & 0x1ff) / 511,
-                drop: Double(sample & 0x1ff) / 511)
+                drop: Double(sample & 0x1ff) / 511,
+                bass: bassFresh ? Double(bassSample & 0x1ff) / 511 : 0)
         }
 
         private static func quantize(_ value: Float) -> UInt16 {
