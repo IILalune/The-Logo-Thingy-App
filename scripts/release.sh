@@ -118,13 +118,14 @@ if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then
     swift -module-cache-path "$stage/modules" "$root/scripts/make-dmg-background.swift" "$stage/installer/.background/welcome.png"
     # A unique volume name prevents Finder from applying the layout to an
     # older, already-mounted test image with the same display name.
-    hdiutil create -quiet -volname "$name $version" -srcfolder "$stage/installer" -format UDRW "$stage/writable.dmg"
+    hdiutil create -quiet -fs HFS+ -volname "$name $version" -srcfolder "$stage/installer" -format UDRW "$stage/writable.dmg"
     hdiutil attach -quiet -nobrowse -mountpoint "$stage/mount" "$stage/writable.dmg"
     if ! osascript "$root/scripts/style-dmg.applescript" "$stage/mount" "${bundle##*/}"; then
         hdiutil detach -quiet "$stage/mount"
         exit 1
     fi
-    for attempt in {1..10}; do
+    # Finder can take several seconds to persist its icon-view background.
+    for attempt in {1..30}; do
         [[ -s "$stage/mount/.DS_Store" ]] && break
         sleep 1
     done
@@ -133,9 +134,17 @@ if [[ ${LALUNE_SKIP_DMG:-0} != 1 ]]; then
         hdiutil detach -quiet "$stage/mount"
         exit 1
     fi
+    sync
     hdiutil detach -quiet "$stage/mount"
     hdiutil convert -quiet "$stage/writable.dmg" -format UDZO -imagekey zlib-level=9 -o "$stage/release.dmg"
     hdiutil verify -quiet "$stage/release.dmg"
+    hdiutil attach -quiet -nobrowse -readonly -mountpoint "$stage/mount" "$stage/release.dmg"
+    if [[ ! -s "$stage/mount/.DS_Store" || ! -s "$stage/mount/.background/welcome.png" ]]; then
+        printf 'The finished installer is missing its Finder layout or background.\n' >&2
+        hdiutil detach -quiet "$stage/mount"
+        exit 1
+    fi
+    hdiutil detach -quiet "$stage/mount"
     mv -n "$stage/release.dmg" "$dmg_destination"
     [[ ! -e $stage/release.dmg ]] || { printf 'Another process created %s\n' "$dmg_destination" >&2; exit 1; }
 fi
