@@ -235,6 +235,7 @@ final class LogoModel: ObservableObject {
     @Published private(set) var musicStatus = MusicStatus.off
     @Published private(set) var musicSensitivity = SavedSetting.number("MusicSensitivity", fallback: 1, range: 0.5...2)
     @Published private(set) var musicDynamics = SavedSetting.number("MusicDynamics", fallback: 0.65, range: 0...1)
+    @Published private(set) var pauseMusicAfterSilence = UserDefaults.standard.bool(forKey: "PauseMusicAfterSilence")
     @Published private(set) var musicStyle =
         MusicStyle(rawValue: UserDefaults.standard.string(forKey: "MusicStyle") ?? "") ?? .lead
 
@@ -1239,6 +1240,17 @@ final class LogoModel: ObservableObject {
         UserDefaults.standard.set(musicDynamics, forKey: "MusicDynamics")
     }
 
+    func setPauseMusicAfterSilence(_ value: Bool) {
+        guard pauseMusicAfterSilence != value else { return }
+        pauseMusicAfterSilence = value
+        UserDefaults.standard.set(value, forKey: "PauseMusicAfterSilence")
+        if !value && musicPausedForSilence {
+            retryMusic()
+        } else {
+            configureMusicSilenceTimer()
+        }
+    }
+
     func setMusicStyle(_ value: MusicStyle) {
         musicStyle = value
         UserDefaults.standard.set(value.rawValue, forKey: "MusicStyle")
@@ -1261,6 +1273,14 @@ final class LogoModel: ObservableObject {
         }
         musicInput = input
         musicStatus = .listening
+        configureMusicSilenceTimer()
+    }
+
+    private func configureMusicSilenceTimer() {
+        musicSilenceTimer?.cancel()
+        musicSilenceTimer = nil
+        musicSilence = nil
+        guard pauseMusicAfterSilence, musicInput != nil else { return }
         musicSilence = MusicSilenceTimer(startedAt: ProcessInfo.processInfo.systemUptime)
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
@@ -2501,7 +2521,7 @@ private struct ReactiveLightControls: View {
             VStack(alignment: .leading, spacing: 11) {
                 Toggle("Music", isOn: Binding(
                     get: { model.reactToMusic }, set: model.setReactToMusic))
-                    .help("Stops listening after 10 seconds of silence. No audio is saved.")
+                    .help("Measures Mac playback while Music is enabled. No audio is saved.")
                 if model.reactToMusic {
                     musicDetails
                 }
@@ -2568,6 +2588,10 @@ private struct ReactiveLightControls: View {
                 get: { model.musicSensitivity }, set: model.setMusicSensitivity), range: 0.5...2)
             musicSlider("Dynamics", value: Binding(
                 get: { model.musicDynamics }, set: model.setMusicDynamics), range: 0...1)
+            Toggle("Pause after 10 seconds of silence", isOn: Binding(
+                get: { model.pauseMusicAfterSilence }, set: model.setPauseMusicAfterSilence))
+                .font(.caption)
+                .help("Stops audio tracking after silence. Select Resume to start listening again.")
         }
     }
 
@@ -2812,6 +2836,7 @@ private final class MenuPresentation: ObservableObject {
             changes(model.$reactToMicrophone), changes(model.$microphoneStatus),
             changes(model.$reactToMusic), changes(model.$musicStatus),
             changes(model.$musicSensitivity), changes(model.$musicDynamics), changes(model.$musicStyle),
+            changes(model.$pauseMusicAfterSilence),
             changes(model.$outputSuspended), changes(model.$error),
         ])
         .receive(on: RunLoop.main)
