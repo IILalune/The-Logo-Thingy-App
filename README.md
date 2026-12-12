@@ -6,7 +6,7 @@
 
 <h1 align="center">The Logo Thingy</h1>
 
-<p align="center">Control your MacBook Pro’s illuminated logo with light effects, typing, and music.</p>
+<p align="center"> >.< </p>
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02.dmg"><strong>Download for macOS</strong></a>
