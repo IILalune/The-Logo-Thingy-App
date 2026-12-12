@@ -1943,6 +1943,48 @@ private func appKitAppearance(_ appearance: String) -> NSAppearance? {
     default: nil
     }
 }
+
+// Cover the app's existing views briefly while AppKit and SwiftUI redraw their
+// controls. The temporary image stays in memory and is never written to disk.
+private final class AppearanceFadeView: NSImageView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+@MainActor
+private func changeAppearanceSmoothly(_ apply: () -> Void) {
+    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        apply()
+        return
+    }
+    var covers: [AppearanceFadeView] = []
+    for window in NSApp.windows where window.isVisible {
+        guard let content = window.contentView, content.bounds.width > 0, content.bounds.height > 0 else { continue }
+        // Remove an older cover before taking a fresh snapshot on rapid changes.
+        content.subviews.compactMap { $0 as? AppearanceFadeView }.forEach { $0.removeFromSuperview() }
+        content.displayIfNeeded()
+        guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
+        content.cacheDisplay(in: content.bounds, to: bitmap)
+        let image = NSImage(size: content.bounds.size)
+        image.addRepresentation(bitmap)
+        let cover = AppearanceFadeView(frame: content.bounds)
+        cover.image = image
+        cover.imageScaling = .scaleAxesIndependently
+        cover.autoresizingMask = [.width, .height]
+        content.addSubview(cover, positioned: .above, relativeTo: nil)
+        covers.append(cover)
+    }
+    apply()
+    let snapshots = covers
+    DispatchQueue.main.async {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 2.0
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            for cover in snapshots { cover.animator().alphaValue = 0 }
+        } completionHandler: {
+            for cover in snapshots { cover.removeFromSuperview() }
+        }
+    }
+}
 private let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 private let displayAppVersion = appVersion.map { $0 == "0.02" ? ".02" : $0 }
 private let productName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "The Logo Thingy"
@@ -2123,7 +2165,13 @@ private struct AppearancePicker: View, Equatable {
         HStack {
             Text("Appearance").font(.subheadline)
             Spacer(minLength: 8)
-            Picker("Appearance", selection: $appearance) {
+            Picker("Appearance", selection: Binding(get: { appearance }, set: { value in
+                guard value != appearance else { return }
+                changeAppearanceSmoothly {
+                    appearance = value
+                    NSApp.appearance = appKitAppearance(value)
+                }
+            })) {
                 Text("System").tag("System")
                 Text("Light").tag("Light")
                 Text("Dark").tag("Dark")
@@ -2131,9 +2179,6 @@ private struct AppearancePicker: View, Equatable {
             .labelsHidden()
             .pickerStyle(.segmented)
             .frame(width: 190)
-        }
-        .onChange(of: appearance) { _, value in
-            NSApp.appearance = appKitAppearance(value)
         }
     }
 }
