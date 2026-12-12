@@ -18,4 +18,3 @@
 - [ ] I considered flashing, readability, and keyboard access for UI changes.
 - [ ] I excluded private data, typed text, recordings, logs, unrelated builds, and material I cannot share.
 
-<!-- Report suspected vulnerabilities privately through SECURITY.md. -->

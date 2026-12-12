@@ -6,13 +6,15 @@
 
 <h1 align="center">The Logo Thingy</h1>
 
+<p align="center">Control your MacBook Pro’s illuminated logo with light effects, typing, and music.</p>
+
 <p align="center">
   <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02.dmg"><strong>Download for macOS</strong></a>
   &nbsp;·&nbsp; <a href="MANUAL.md">Manual</a>
   &nbsp;·&nbsp; <a href="#privacy">Privacy</a>
 </p>
 
-<p align="center"><sub>v.02 · Apple Silicon · macOS 27 or later · Proled XDR only.</sub></p>
+<p align="center"><sub>v.02 · MacBook Pro with PROLED XDR · macOS 27 or later.</sub></p>
 
 ---
 
@@ -28,7 +30,7 @@ macOS may say it cannot check the app for malicious software. If you trust the s
 
 ## Compatibility
 
-- Apple Silicon Mac with compatible illuminated-logo hardware.
+- MacBook Pro with a PROLED XDR display and illuminated logo.
 - macOS 27 or later.
 - The app uses undocumented macOS hardware interfaces; compatibility can change with system updates. The logo is controlled as one light.
 

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        You do not need to share a diagnosis or medical history. Describe what happens and what would help. This report is public: do not include private notifications, typed text, recordings, or contact details. Read the [accessibility statement](https://github.com/IILalune/The-Logo-Thingy-App/blob/v1.66-unofficial/ACCESSIBILITY.md) for current options and limits.
+        You do not need to share a diagnosis or medical history. Describe what happens and what would help. This report is public: do not include private notifications, typed text, recordings, or contact details. Read the [accessibility statement](https://github.com/IILalune/The-Logo-Thingy-App/blob/HEAD/ACCESSIBILITY.md) for current options and limits.
   - type: textarea
     id: barrier
     attributes:
