@@ -9,7 +9,7 @@
 <p align="center"> >.< </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02%20Installer.dmg"><strong>Download for macOS</strong></a>
   &nbsp;·&nbsp; <a href="MANUAL.md">Manual</a>
   &nbsp;·&nbsp; <a href="#privacy">Privacy</a>
 </p>
