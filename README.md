@@ -9,7 +9,7 @@
 <p align="center"> >.< </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02%20Installer.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02%20Restore.dmg"><strong>Download for macOS</strong></a>
   &nbsp;·&nbsp; <a href="MANUAL.md">Manual</a>
   &nbsp;·&nbsp; <a href="#privacy">Privacy</a>
 </p>
@@ -19,6 +19,8 @@
 ---
 
 > This build is ad hoc signed and is not notarized by Apple. See [installation](MANUAL.md#installation) for macOS security prompts.
+
+**v.02 patch:** Restores the logo to macOS control and turns it on when the app quits.
 
 ## Get started
 

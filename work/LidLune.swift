@@ -276,7 +276,6 @@ final class LogoModel: ObservableObject {
     private let logoPowerRecovery = LogoPowerRecovery()
     private let lidGateRecovery = LogoPowerRecovery(.logoGate)
     private let mappingRecovery = LogoPowerRecovery(.logoMapping)
-    private var originalLogoMode: Int?
     private var requestedLogoEnabled = UserDefaults.standard.object(forKey: "LogoIlluminationEnabled") as? Bool ?? true
     private var requestingLogoControl = false
     private var logoPowerOwner = LogoPowerOwner.macOS
@@ -369,11 +368,10 @@ final class LogoModel: ObservableObject {
     private var nextNativeReaction = -Double.infinity
 
     init() {
-        originalLogoMode = system?.mode
         restoreNativeMapping()
         if system?.hasPendingBrightnessRecovery == true { _ = mappingRecovery.start() }
         if logoControlAllowed && !requestedLogoEnabled, let mode = system?.mode, mode != 0 {
-            if logoPowerRecovery.start(restorePowerOn: originalLogoMode != 0) {
+            if logoPowerRecovery.start() {
                 if system?.setEnabled(false) != true {
                     logoPowerRecovery.finish(restore: false)
                     error = "Could not apply the saved Off setting. macOS is controlling the logo."
@@ -788,21 +786,14 @@ final class LogoModel: ObservableObject {
         windowOpen = false
         let openLid = LidPowerHardware.readLidClosed() == false
         stop(allowLighting: openLid, releasingOnQuit: true)
-        if logoPowerOwner != .macOS {
-            if originalLogoMode == 0 { finishDirectPower(restore: false) }
-            else { restoreNativeLogoPower() }
-        }
-        if let originalLogoMode, let current = system?.mode,
-           (current == 0) != (originalLogoMode == 0) {
-            _ = system?.setEnabled(originalLogoMode != 0)
-        }
-        if originalLogoMode != 0 && openLid {
-            // Refresh the native curve without writing another persistent
-            // on/off override after macOS has already taken control.
-            system?.refreshDisplayMapping()
-        }
+        // Quit returns the logo to macOS's enabled state, even if an earlier
+        // app session left its mode off before this process started.
+        let restored = NativeLogoRestore.restore(
+            enable: { system?.setEnabled(true) == true },
+            mode: { system?.mode },
+            refresh: { if openLid { system?.refreshDisplayMapping() } })
+        if logoPowerOwner != .macOS { finishDirectPower(restore: !restored, keepRecovery: true) }
         if logoPowerRecovery.isActive {
-            let restored = system?.mode.map { ($0 == 0) == (originalLogoMode == 0) } ?? false
             logoPowerRecovery.finish(restore: !restored)
         }
         if mappingRecovery.isActive { mappingRecovery.finish(restore: true) }
@@ -872,14 +863,14 @@ final class LogoModel: ObservableObject {
         error = nil
         outputSuspended = false
         if !value, let mode = system?.mode, mode != 0,
-           !(logoPowerRecovery.isActive || logoPowerRecovery.start(restorePowerOn: originalLogoMode != 0)) {
+           !(logoPowerRecovery.isActive || logoPowerRecovery.start()) {
             error = "Could not safely turn the logo off."
             return
         }
         if value, brightnessMode == .battery { refreshBatteryLevel(at: ProcessInfo.processInfo.systemUptime, force: true) }
         if value, directBrightnessTarget != nil, system?.mode == 0,
            pwm != nil,
-           (logoPowerRecovery.isActive || logoPowerRecovery.start(restorePowerOn: originalLogoMode != 0)) {
+           (logoPowerRecovery.isActive || logoPowerRecovery.start()) {
             // Keep the automatic driver off during this Manual session, so there is no
             // competing native ramp through the ambient brightness on startup.
             logoPowerOwner = .manual
@@ -956,7 +947,7 @@ final class LogoModel: ObservableObject {
         // A closed-lid effect that is still lit keeps running without a takeover fade.
         closedAutoTakeoverAttempted = true
         guard system?.mode != 0,
-              logoPowerRecovery.start(restorePowerOn: originalLogoMode != 0) else { return }
+              logoPowerRecovery.start() else { return }
         guard system?.setEnabled(false) == true else {
             logoPowerRecovery.finish(restore: false)
             return
@@ -1572,7 +1563,7 @@ final class LogoModel: ObservableObject {
             ? .openedLid(automaticLevel: nil)
             : closedLidActive || logoPowerOwner != .macOS ? .closedLid : .native(allowLighting: awake)
         pwm?.restore(release)
-        if logoPowerOwner == .closedAuto && enabled { restoreNativeLogoPower() }
+        if !releasingOnQuit && logoPowerOwner == .closedAuto && enabled { restoreNativeLogoPower() }
         closedLidActive = false
         closedAutoLevel = nil
         reopeningAutoRamp = nil

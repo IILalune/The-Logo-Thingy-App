@@ -72,7 +72,7 @@ swift_flags=(-module-cache-path "$stage/modules" -parse-as-library -O -target ar
 swiftc "${swift_flags[@]}" -D LID_POWER_HELPER "$root/work/LidPower.swift" "$root/work/LogoHardware.swift" \
     -o "$bundle/Contents/MacOS/LidPowerHelper"
 swiftc "${swift_flags[@]}" "$root/work/LidLune.swift" "$root/work/LogoPWM.swift" \
-    "$root/work/LogoHardware.swift" "$root/work/TypingInput.swift" "$root/work/LidPower.swift" \
+    "$root/work/LogoHardware.swift" "$root/work/NativeLogoRestore.swift" "$root/work/TypingInput.swift" "$root/work/LidPower.swift" \
     "$root/work/NotificationBanners.swift" "$root/work/MicrophoneInput.swift" \
     "$root/work/MusicInput.swift" \
     -o "$bundle/Contents/MacOS/LidLune"

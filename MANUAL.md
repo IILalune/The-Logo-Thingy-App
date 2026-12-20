@@ -44,4 +44,4 @@ Turning a feature off stops its monitoring. Settings are stored locally. Open at
 - **Music does not react:** Turn Music on, allow System Audio Recording, and play audio from the Mac.
 - **Logo remains fixed after quitting:** Restart the Mac to reload its native controller state.
 
-Do not delete preferences while recovery is pending. The app attempts to restore native logo settings when it exits.
+Do not delete preferences while recovery is pending. On quit, the app attempts to re-enable the logo and return brightness control to macOS.
