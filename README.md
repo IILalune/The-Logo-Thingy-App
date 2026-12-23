@@ -6,4 +6,4 @@ Same stuff, just an added feature.
 In case, you want more...
 
 
-<Work in progress>...<❘>.
+Work still in progress...<❘>.
