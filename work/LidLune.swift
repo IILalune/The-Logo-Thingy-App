@@ -184,9 +184,9 @@ enum LidDisplayRoute {
     case clamshell
 
     static func resolve(lidClosed: Bool, builtInAwake: Bool, externalAwake: Bool,
-                        sleeping: Bool, clamshellEnabled: Bool, keepsMacAwake: Bool = false) -> Self {
+                        sleeping: Bool, clamshellEnabled: Bool) -> Self {
         if sleeping { return .inactive }
-        if lidClosed { return clamshellEnabled && (externalAwake || keepsMacAwake) ? .clamshell : .inactive }
+        if lidClosed { return clamshellEnabled && externalAwake ? .clamshell : .inactive }
         return builtInAwake ? .builtIn : .inactive
     }
 }
@@ -241,7 +241,8 @@ final class LogoModel: ObservableObject {
     @Published private(set) var loginItemStatus = SMAppService.mainApp.status
     @Published private(set) var loginItemError: String?
     @Published private(set) var clamshellEnabled = UserDefaults.standard.bool(forKey: "ClamshellEnabled")
-    @Published private(set) var clamshellPower: LidPowerStatus?
+    @Published private(set) var keepAwakeWhileOpen = UserDefaults.standard.bool(forKey: "KeepAwakeWhileOpen")
+    @Published private(set) var keepAwakeUnavailable = false
     @Published private(set) var notificationFlashes = UserDefaults.standard.bool(forKey: "NotificationFlashes")
     @Published private(set) var notificationFlashCount =
         NotificationFlashCount(rawValue: UserDefaults.standard.integer(forKey: "NotificationFlashCount")) ?? .two
@@ -263,10 +264,9 @@ final class LogoModel: ObservableObject {
         MusicStyle(rawValue: UserDefaults.standard.string(forKey: "MusicStyle") ?? "") ?? .lead
 
 
-    private lazy var lidPower = LidPowerSession { [weak self] status in
-        guard let self, self.clamshellPower != status else { return }
-        self.clamshellPower = status
-        if status?.keepsMacAwake == true { self.screenConfigurationChanged() }
+    private lazy var keepAwakeController = OpenLidAwakeController { [weak self] unavailable in
+        guard let self, self.keepAwakeUnavailable != unavailable else { return }
+        self.keepAwakeUnavailable = unavailable
     }
 
     private enum LogoPowerOwner {
@@ -429,8 +429,6 @@ final class LogoModel: ObservableObject {
 
     private var displayRoute: LidDisplayRoute {
         let closed = LidPowerHardware.readLidClosed() ?? (system?.lidClosed == true)
-        if closed, enabled, clamshellEnabled, !sleeping, clamshellPower?.keepsMacAwake == true { return .clamshell }
-
         var displays = [CGDirectDisplayID](repeating: 0, count: 16)
         var count: UInt32 = 0
         guard CGGetOnlineDisplayList(UInt32(displays.count), &displays, &count) == .success
@@ -439,7 +437,7 @@ final class LogoModel: ObservableObject {
         let builtInAwake = awake.contains { CGDisplayIsBuiltin($0) != 0 }
         if enabled, clamshellEnabled, closedLidActive, !sleeping, !builtInAwake,
            holdsAutoInClamshell || brightnessMode == .battery || hasAnimatedOutput,
-           clamshellPower?.keepsMacAwake == true || awake.contains(where: { CGDisplayIsBuiltin($0) == 0 }) {
+           awake.contains(where: { CGDisplayIsBuiltin($0) == 0 }) {
             // Retain the closed-lid level until the built-in panel can take over.
             return .clamshell
         }
@@ -447,8 +445,7 @@ final class LogoModel: ObservableObject {
             lidClosed: closed,
             builtInAwake: builtInAwake,
             externalAwake: awake.contains { CGDisplayIsBuiltin($0) == 0 },
-            sleeping: sleeping, clamshellEnabled: enabled && clamshellEnabled,
-            keepsMacAwake: clamshellPower?.keepsMacAwake == true
+            sleeping: sleeping, clamshellEnabled: enabled && clamshellEnabled
         )
     }
 
@@ -726,10 +723,16 @@ final class LogoModel: ObservableObject {
         screenConfigurationChanged()
         if !value {
             releaseClosedLogoWake()
-            lidPower.stop()
             if !closedLidActive { lastOpenAutoLevel = nil }
         }
         updateNow()
+    }
+
+    func setKeepAwakeWhileOpen(_ value: Bool) {
+        guard keepAwakeWhileOpen != value else { return }
+        keepAwakeWhileOpen = value
+        UserDefaults.standard.set(value, forKey: "KeepAwakeWhileOpen")
+        keepAwakeController.setEnabled(value && controlsActive)
     }
 
     func refresh() {
@@ -759,6 +762,7 @@ final class LogoModel: ObservableObject {
 
     func open() {
         windowOpen = true
+        keepAwakeController.setEnabled(keepAwakeWhileOpen)
         if NSApp.activationPolicy() == .accessory {
             NSApp.setActivationPolicy(.regular)
         }
@@ -776,6 +780,7 @@ final class LogoModel: ObservableObject {
     }
 
     func close() {
+        keepAwakeController.setEnabled(false)
         guard logoControlAllowed else {
             windowOpen = false
             if mappingRecovery.isActive { mappingRecovery.finish(restore: true) }
@@ -1570,13 +1575,11 @@ final class LogoModel: ObservableObject {
         releaseClosedLogoWake()
         closedAutoTakeoverAttempted = false
         restoreNativeMapping()
-        lidPower.stop()
         publishLevel(enabled && awake ? pwm?.read()?.level ?? 0 : 0)
     }
 
     private func start() {
         guard controlsActive, enabled, pwm != nil, !outputSuspended, !sleeping else { return }
-        if clamshellEnabled { lidPower.start() }
         guard followDisplayRoute() else { return }
         startTyping()
         guard playback == nil else { return }
@@ -1977,7 +1980,7 @@ private func changeAppearanceSmoothly(_ apply: () -> Void) {
     }
 }
 private let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-private let displayAppVersion = appVersion.map { $0 == "0.02" ? ".02" : $0 }
+private let displayAppVersion = appVersion.map { $0 == "0.03" ? ".03" : $0 }
 private let productName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "The Logo Thingy"
 private let productByline = "A LaLune Dorée product"
 
@@ -2391,6 +2394,12 @@ struct MainView: View {
                 InterfaceScalePicker(selection: $interfaceScale, current: interfaceScale)
                     .equatable()
                 Toggle("Keep in menu bar", isOn: Binding(get: { model.showInMenuBar }, set: model.setShowInMenuBar))
+                Toggle("Keep awake while lid is open", isOn: Binding(
+                    get: { model.keepAwakeWhileOpen }, set: model.setKeepAwakeWhileOpen))
+                    .help("Prevents idle sleep while the lid is open. Closing the lid follows macOS sleep settings.")
+                if model.keepAwakeUnavailable {
+                    controlDescription("Keep awake is unavailable on this Mac.")
+                }
                 LoginItemControl(model: model)
             }
             .toggleStyle(.switch)
@@ -2406,21 +2415,7 @@ struct MainView: View {
     }
 
     private var clamshellDescription: String {
-        if model.clamshellEnabled {
-            switch model.clamshellPower {
-            case .holding, .poweredExternalDisplay:
-                return "Keeping this Mac awake on power so the effect can run with the lid closed."
-            case .externalDisplay:
-                return "Keeps the effect running with the lid closed while the external display is awake."
-            case .battery:
-                return "Plug in to run the effect with the lid closed without an external display."
-            case .unavailable:
-                return "Closed-lid power control is unavailable. An awake external display can still run the effect."
-            case nil:
-                break
-            }
-        }
-        return "Runs the selected effect with the lid closed, on power or with an awake external display."
+        "Runs the effect with the lid closed while an external display keeps the Mac awake."
     }
 
     private var status: String? {
@@ -2895,6 +2890,7 @@ private final class MenuPresentation: ObservableObject {
         observation = Publishers.MergeMany([
             changes(model.$enabled), changes(model.$logoControlAllowed), changes(model.$brightnessMode), changes(model.$effect),
             changes(model.$clamshellEnabled), changes(model.$loginItemStatus), changes(model.$loginItemError),
+            changes(model.$keepAwakeWhileOpen), changes(model.$keepAwakeUnavailable),
             changes(model.$notificationFlashes), changes(model.$notificationAccess),
             changes(model.$notificationFlashCount),
             changes(model.$reactToMicrophone), changes(model.$microphoneStatus),
@@ -2976,6 +2972,12 @@ private struct LidMenu: View {
             .disabled(!model.enabled || !model.effectsAvailable)
             Toggle("Clamshell", isOn: Binding(get: { model.clamshellEnabled }, set: model.setClamshellEnabled))
                 .disabled(!model.enabled || !model.effectsAvailable)
+            Toggle("Keep awake while lid is open", isOn: Binding(
+                get: { model.keepAwakeWhileOpen }, set: model.setKeepAwakeWhileOpen))
+                .help("Prevents idle sleep while the lid is open. Closing the lid follows macOS sleep settings.")
+            if model.keepAwakeUnavailable {
+                Text("Keep awake is unavailable on this Mac.").font(.caption).foregroundStyle(.secondary)
+            }
             if model.outputSuspended {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.circle")

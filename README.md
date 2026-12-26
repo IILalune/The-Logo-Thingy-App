@@ -9,18 +9,18 @@
 <p align="center"> >.< </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.02/outputs/The%20Logo%20Thingy%20v.02%20Restore.dmg"><strong>Download for macOS</strong></a>
+  <a href="https://raw.githubusercontent.com/IILalune/The-Logo-Thingy-App/refs/heads/offical-v.03/outputs/The%20Logo%20Thingy%20v.03.dmg"><strong>Download for macOS</strong></a>
   &nbsp;·&nbsp; <a href="MANUAL.md">Manual</a>
   &nbsp;·&nbsp; <a href="#privacy">Privacy</a>
 </p>
 
-<p align="center"><sub>v.02 · MacBook Pro with PROLED XDR · macOS 27 or later.</sub></p>
+<p align="center"><sub>v.03 · MacBook Pro with PROLED XDR · macOS 27 or later.</sub></p>
 
 ---
 
 > This build is ad hoc signed and is not notarized by Apple. See [installation](MANUAL.md#installation) for macOS security prompts.
 
-**v.02 patch:** Restores the logo to macOS control and turns it on when the app quits.
+**v.03 patch:** Restores the logo when quitting and adds optional keep-awake mode for an open lid. Closing the lid follows macOS sleep settings.
 
 ## Get started
 
@@ -46,7 +46,7 @@ Typing counts presses without saving typed text. Audio is measured live without 
 
 Read the [manual](MANUAL.md) for controls, permissions, and troubleshooting. Report a bug using the [issue form](.github/ISSUE_TEMPLATE/bug_report.yml); please don’t post private logs or security details.
 
-To build the sandboxed app from source, run `LALUNE_ARTIFACT_LABEL=v.02 ./scripts/release.sh --sandbox-release 0.02 2 /path/to/output`. The resulting app is ad hoc signed and not notarized.
+To build the sandboxed app from source, run `LALUNE_ARTIFACT_LABEL=v.03 ./scripts/release.sh --sandbox-release 0.03 3 /path/to/output`. The resulting app is ad hoc signed and not notarized.
 
 ## Support
 

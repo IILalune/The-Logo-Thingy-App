@@ -1,4 +1,3 @@
-import CoreGraphics
 import Darwin
 import Foundation
 import IOKit
@@ -6,19 +5,12 @@ import IOKit.ps
 import IOKit.pwr_mgt
 
 enum LidPowerHardware {
-    private static let setClamshellSleepState: UInt32 = 12
-
     static func readLidClosed() -> Bool? {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         guard service != 0 else { return nil }
         defer { IOObjectRelease(service) }
         return (IORegistryEntryCreateCFProperty(service, "AppleClamshellState" as CFString,
                                                 kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber)?.boolValue
-    }
-
-    static var onACPower: Bool {
-        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return false }
-        return IOPSGetProvidingPowerSourceType(info).takeUnretainedValue() as String == "AC Power"
     }
 
     static var batteryLevel: Double? {
@@ -36,44 +28,11 @@ enum LidPowerHardware {
         return nil
     }
 
-    static var hasExternalDisplay: Bool {
-        var displays = [CGDirectDisplayID](repeating: 0, count: 16)
-        var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(UInt32(displays.count), &displays, &count) == .success else { return false }
-        return displays.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) == 0 }
-    }
-
-    static func setLidSleepDisabled(_ disabled: Bool) -> Bool {
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
-        guard service != 0 else { return false }
-        defer { IOObjectRelease(service) }
-        var connection: io_connect_t = 0
-        guard IOServiceOpen(service, mach_task_self_, 0, &connection) == KERN_SUCCESS else { return false }
-        defer { IOServiceClose(connection) }
-        var value: UInt64 = disabled ? 1 : 0
-        return IOConnectCallScalarMethod(connection, setClamshellSleepState, &value, 1, nil, nil) == KERN_SUCCESS
-    }
-}
-
-enum LidPowerStatus: UInt8 {
-    case holding = 72 // H
-    case poweredExternalDisplay = 80 // P
-    case externalDisplay = 69 // E
-    case battery = 66 // B
-    case unavailable = 70 // F
-
-    var keepsMacAwake: Bool { self == .holding || self == .poweredExternalDisplay }
 }
 
 #if LID_POWER_HELPER
 @main
 final class LidPowerHelper {
-    private var systemAssertion: IOPMAssertionID = 0
-    private var idleAssertion: IOPMAssertionID = 0
-    private var ownsLidHold = false
-    private var lastStatus: LidPowerStatus?
-    private var lastWrite = -Double.infinity
-
     static func main() {
         let restoreGate = CommandLine.arguments.contains("--restore-logo-gate")
         let restoreMapping = CommandLine.arguments.contains("--restore-logo-mapping")
@@ -99,172 +58,65 @@ final class LidPowerHelper {
             }
             return
         }
-
-        signal(SIGPIPE, SIG_IGN)
-        signal(SIGTERM, SIG_IGN)
-
-        let helper = LidPowerHelper()
-        let parentPipe = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
-        parentPipe.setEventHandler {
-            var byte: UInt8 = 0
-            if Darwin.read(STDIN_FILENO, &byte, 1) <= 0 {
-                helper.release()
-                exit(0)
-            }
-        }
-        parentPipe.resume()
-
-        let terminate = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-        terminate.setEventHandler {
-            helper.release()
-            exit(0)
-        }
-        terminate.resume()
-
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.setEventHandler { helper.refresh() }
-        timer.schedule(deadline: .now(), repeating: .milliseconds(350), leeway: .milliseconds(50))
-        timer.resume()
-        withExtendedLifetime((parentPipe, terminate, timer)) { dispatchMain() }
-    }
-
-    private func refresh() {
-        let external = LidPowerHardware.hasExternalDisplay
-        guard LidPowerHardware.onACPower else {
-            release(preserveExternalDisplay: external)
-            report(external ? .externalDisplay : .battery)
-            return
-        }
-
-        if systemAssertion == 0 || idleAssertion == 0 {
-            let name = "The Logo Thingy Clamshell" as CFString
-            guard IOPMAssertionCreateWithName("PreventSystemSleep" as CFString,
-                                              IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                              name, &systemAssertion) == kIOReturnSuccess,
-                  IOPMAssertionCreateWithName("PreventUserIdleSystemSleep" as CFString,
-                                              IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                              name, &idleAssertion) == kIOReturnSuccess
-            else {
-                release(preserveExternalDisplay: external)
-                report(external ? .externalDisplay : .unavailable)
-                return
-            }
-        }
-
-        if external {
-            // Retain the power assertions across display handoff, while leaving the
-            // native external-display clamshell policy in macOS’s hands.
-            ownsLidHold = false
-            lastWrite = -.infinity
-            report(.poweredExternalDisplay)
-            return
-        }
-
-        let now = ProcessInfo.processInfo.systemUptime
-        if !ownsLidHold || now - lastWrite >= 1.5 {
-            guard LidPowerHardware.setLidSleepDisabled(true) else {
-                release()
-                report(.unavailable)
-                return
-            }
-            ownsLidHold = true
-            lastWrite = now
-        }
-        report(.holding)
-    }
-
-    private func release(preserveExternalDisplay: Bool = LidPowerHardware.hasExternalDisplay) {
-        if ownsLidHold && !preserveExternalDisplay {
-            _ = LidPowerHardware.setLidSleepDisabled(false)
-        }
-        ownsLidHold = false
-        lastWrite = -.infinity
-        if systemAssertion != 0 { IOPMAssertionRelease(systemAssertion) }
-        if idleAssertion != 0 { IOPMAssertionRelease(idleAssertion) }
-        systemAssertion = 0
-        idleAssertion = 0
-    }
-
-    private func report(_ status: LidPowerStatus) {
-        guard status != lastStatus else { return }
-        lastStatus = status
-        var byte = status.rawValue
-        _ = Darwin.write(STDOUT_FILENO, &byte, 1)
     }
 }
 #else
+// The only awake mode is an idle-sleep assertion. It never overrides lid sleep.
 @MainActor
-final class LidPowerSession {
-    private var process: Process?
-    private var input: Pipe?
-    private var output: Pipe?
-    private var wantsActive = false
-    private let onStatus: (LidPowerStatus?) -> Void
+final class OpenLidAwakeController {
+    private var assertion: IOPMAssertionID = 0
+    private var timer: DispatchSourceTimer?
+    private let onUnavailable: (Bool) -> Void
+    private let readLid: () -> Bool?
+    private let acquire: () -> IOPMAssertionID?
+    private let releaseAssertion: (IOPMAssertionID) -> Void
 
-    init(onStatus: @escaping (LidPowerStatus?) -> Void) {
-        self.onStatus = onStatus
+    init(onUnavailable: @escaping (Bool) -> Void,
+         readLid: @escaping () -> Bool? = LidPowerHardware.readLidClosed,
+         acquire: @escaping () -> IOPMAssertionID? = {
+             var value: IOPMAssertionID = 0
+             let result = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
+                 IOPMAssertionLevel(kIOPMAssertionLevelOn), "The Logo Thingy: Keep awake" as CFString, &value)
+             return result == kIOReturnSuccess ? value : nil
+         }, release: @escaping (IOPMAssertionID) -> Void = { IOPMAssertionRelease($0) }) {
+        self.onUnavailable = onUnavailable
+        self.readLid = readLid
+        self.acquire = acquire
+        self.releaseAssertion = release
     }
 
-    func start() {
-        wantsActive = true
-        guard process == nil else { return }
-        guard let executable = Bundle.main.url(forAuxiliaryExecutable: "LidPowerHelper") else {
-            onStatus(.unavailable)
+    func setEnabled(_ enabled: Bool) {
+        timer?.cancel()
+        timer = nil
+        guard enabled else { release(); onUnavailable(false); return }
+        refresh()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
+        timer.setEventHandler { [weak self] in self?.refresh() }
+        self.timer = timer
+        timer.resume()
+    }
+
+    private func refresh() {
+        guard OpenLidAwakePolicy.shouldHold(enabled: true, lidClosed: readLid()) else {
+            release()
+            onUnavailable(false)
             return
         }
-
-        let input = Pipe()
-        let output = Pipe()
-        let task = Process()
-        task.executableURL = executable
-        task.standardInput = input
-        task.standardOutput = output
-        task.standardError = FileHandle.nullDevice
-        output.fileHandleForReading.readabilityHandler = { [weak self, weak task] handle in
-            let bytes = handle.availableData
-            if bytes.isEmpty { handle.readabilityHandler = nil }
-            guard let status = bytes.last.flatMap(LidPowerStatus.init(rawValue:)) else { return }
-            DispatchQueue.main.async { [weak self, weak task] in
-                guard let self, let task, self.process === task, self.input != nil else { return }
-                self.onStatus(status)
-            }
-        }
-        task.terminationHandler = { [weak self] task in
-            DispatchQueue.main.async { [weak self] in self?.didExit(task) }
-        }
-
-        do {
-            try task.run()
-            process = task
-            self.input = input
-            self.output = output
-        } catch {
-            output.fileHandleForReading.readabilityHandler = nil
-            onStatus(.unavailable)
-        }
+        guard assertion == 0 else { return }
+        assertion = acquire() ?? 0
+        onUnavailable(assertion == 0)
     }
 
-    func stop() {
-        wantsActive = false
-        output?.fileHandleForReading.readabilityHandler = nil
-        try? input?.fileHandleForWriting.close()
-        input = nil
-        onStatus(nil)
+    private func release() {
+        if assertion != 0 { releaseAssertion(assertion); assertion = 0 }
     }
 
-    private func didExit(_ task: Process) {
-        guard process === task else { return }
-        let wasStopping = input == nil
-        output?.fileHandleForReading.readabilityHandler = nil
-        try? input?.fileHandleForWriting.close()
-        input = nil
-        output = nil
-        process = nil
-        if wantsActive {
-            if wasStopping { start() } else { onStatus(.unavailable) }
-        }
-    }
+    #if AWAKE_TEST
+    func refreshForTesting() { refresh() }
+    #endif
 }
+
 // Restore the native logo settings if the parent exits without releasing them.
 @MainActor
 final class LogoPowerRecovery {

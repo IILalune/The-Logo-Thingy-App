@@ -1,6 +1,6 @@
 # The Logo Thingy — Manual
 
-Version v.02 · Apple Silicon · macOS 27 or later
+Version v.03 · Apple Silicon · macOS 27 or later
 
 ## Installation
 
@@ -21,7 +21,8 @@ If macOS says the app is damaged, modified, or will damage your computer, do not
 - **Light:** Turn on Logo illumination, choose Auto, Manual, or Battery brightness, and select Still, Breathe, Pulse, or Typing. The logo is controlled as one light.
 - **Typing:** Each press adds to the glow for the selected countdown. Adjust Keys to peak and Fade response to change how the light builds and fades. Cross-app typing requires Input Monitoring.
 - **Music:** Turn on Music and choose Lead for vocals and melody, or Beat for drums and bass. Adjust Sensitivity and Dynamics to shape the response. Music listens while enabled. Choose when to pause after silence, from 5 minutes to 1 day, or Never. When paused, select Resume to listen again.
-- **Clamshell:** Effects can run with the lid closed while the Mac remains awake on power or with an awake external display. A brief flash on lid closure has been reported.
+- **Clamshell:** Effects can run with the lid closed when macOS keeps the Mac awake with an external display. This setting does not prevent lid sleep. A brief flash on lid closure has been reported.
+- **Keep awake while lid is open:** Optionally prevent idle sleep while the lid is open. Closing the lid follows macOS sleep settings.
 - **Appearance and menu bar:** Choose System, Light, or Dark and adjust the interface size. Keep in menu bar lets the app continue when its window is closed; choose Quit to stop it.
 
 ## Privacy and permissions

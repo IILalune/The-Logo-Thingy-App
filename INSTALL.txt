@@ -35,8 +35,8 @@ System Settings > Privacy & Security:
   grants broader control than this feature uses; grant it only if comfortable.
 
 Turn off a feature to stop its monitoring. Settings are stored locally.
-Optional Open at login registers the app with macOS. Clamshell can keep the
-Mac awake on power. Logo control uses undocumented macOS hardware interfaces.
+Optional Open at login registers the app with macOS. Keep awake can prevent idle sleep while the lid is open; closing the lid
+follows macOS sleep settings. Logo control uses undocumented macOS hardware interfaces.
 Review the source before trusting a build; local signing does not independently
 verify who made it or guarantee that it is safe.
 
